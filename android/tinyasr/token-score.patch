@@ -1,0 +1,96 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -115,6 +115,8 @@
+ /// space before it (Khmer: a word is cut into syllables, Chinese into characters, each with its own times).
+ #[derive(Clone, Debug, PartialEq)]
+ pub struct Word {
++    // ListenCare: last-token probability, not calibrated word accuracy.
++    pub score: f32,
+     pub text: String,
+     pub start: f32,
+     pub end: f32,
+--- a/src/session.rs
++++ b/src/session.rs
+@@ -239,7 +239,7 @@
+         let mut ws: Vec<W> = ws.iter().zip(texts).map(|(w, text)| W { w: text, ..w.clone() }).collect();
+         ws = units(ws, self.m.asr.langs[self.lang].units);
+         let sp = spans(&ws, from, |f| usize::try_from(f - f0).ok().and_then(|i| self.vf.get(i).copied()));
+-        ws.into_iter().zip(sp).map(|(w, (start, end))| Word { text: show_quotes(w.w, &self.m.asr.langs[self.lang]), start, end, join: w.join }).collect()
++        ws.into_iter().zip(sp).map(|(w, (start, end))| Word { score: w.lp.exp().min(1.0), text: show_quotes(w.w, &self.m.asr.langs[self.lang]), start, end, join: w.join }).collect()
+     }
+ 
+     fn stream_words(&self) -> Vec<W> {
+@@ -333,7 +333,7 @@
+             w.text = close(&w.text, false, lang);
+         }
+         let mut key = String::new();
+-        for w in open.iter().chain([Word { text: "\0".into(), start: 0.0, end: 0.0, join: false }].iter()).chain(&tail) {
++        for w in open.iter().chain([Word { score: 1.0, text: "\0".into(), start: 0.0, end: 0.0, join: false }].iter()).chain(&tail) {
+             key.push_str(&w.text);
+             key.push(' ');
+         }
+--- a/src/file.rs
++++ b/src/file.rs
+@@ -209,7 +209,7 @@
+         if let Some(&(_, e)) = sp.last() {
+             self.last_end = e as f64;
+         }
+-        ws.into_iter().zip(sp).map(|(w, (start, end))| Word { text: show_quotes(w.w, &self.m.asr.langs[self.lang]), start, end, join: w.join }).collect()
++        ws.into_iter().zip(sp).map(|(w, (start, end))| Word { score: w.lp.exp().min(1.0), text: show_quotes(w.w, &self.m.asr.langs[self.lang]), start, end, join: w.join }).collect()
+     }
+ }
+ 
+--- a/src/tinypar.rs
++++ b/src/tinypar.rs
+@@ -838,6 +838,7 @@
+                 self.para_sents = 1;
+                 self.para_chars = sent_chars;
+                 out.push(Word {
++                    score: 1.0,
+                     text: String::from(if brk == 2 { "\n\n" } else { "\n" }),
+                     start,
+                     end: start,
+@@ -978,6 +979,7 @@
+             if idx > 0 && preds[idx] != 0 {
+                 let st = ws[0].start;
+                 out.push(Word {
++                    score: 1.0,
+                     text: String::from(if preds[idx] == 2 { "\n\n" } else { "\n" }),
+                     start: st,
+                     end: st,
+@@ -1059,7 +1061,7 @@
+         let m = TinyPar::from_bytes(&bytes).expect("load TPAR4");
+         let mk = |s: &str| -> Vec<Word> {
+             s.split_whitespace()
+-                .map(|w| Word { text: String::from(w), start: 0.0, end: 0.1, join: false })
++                .map(|w| Word { score: 1.0, text: String::from(w), start: 0.0, end: 0.1, join: false })
+                 .collect()
+         };
+         // Simulate a long speech where piece 4 is cut mid-sentence after "вы" (no terminal punctuation)
+--- a/src/ffi.rs
++++ b/src/ffi.rs
+@@ -143,6 +143,8 @@
+         push_fixed(o, w.start, 2);
+         o.push_str(",\"end\":");
+         push_fixed(o, w.end, 2);
++        o.push_str(",\"score\":");
++        push_fixed(o, w.score, 3);
+         o.push_str(if w.join { ",\"join\":true}" } else { "}" });
+     }
+     o.push(']');
+@@ -609,13 +611,13 @@
+     #[test]
+     fn events_json_formats_floats_and_escapes() {
+         let ev = [
+-            Event::Commit(vec![Word { text: "hi\t\"\\\n".into(), start: 0.0, end: 1.236, join: true }]),
++            Event::Commit(vec![Word { score: 1.0, text: "hi\t\"\\\n".into(), start: 0.0, end: 1.236, join: true }]),
+             Event::Eou { at: 12.344, p: 0.9876 },
+         ];
+         let got = events_json(&ev);
+         assert_eq!(
+             got,
+-            r#"[{"type":"commit","words":[{"text":"hi\u0009\"\\\n","start":0.00,"end":1.24,"join":true}]},{"type":"eou","at":12.34,"p":0.988}]"#
++            r#"[{"type":"commit","words":[{"text":"hi\u0009\"\\\n","start":0.00,"end":1.24,"score":1.000,"join":true}]},{"type":"eou","at":12.34,"p":0.988}]"#
+         );
+     }
+ }

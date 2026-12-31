@@ -43,7 +43,7 @@ class SoftCard extends StatelessWidget {
     width: double.infinity,
     padding: EdgeInsets.all(padding),
     decoration: BoxDecoration(
-      color: Palette.lavender,
+      color: Palette.composer,
       borderRadius: BorderRadius.circular(28),
     ),
     child: child,

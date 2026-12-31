@@ -8,11 +8,11 @@ class SavedState {
     this.recentSearches = const [],
     this.language = CaptionLanguage.english,
     this.mode = RecognitionMode.device,
-    this.captionSize = 22,
+    this.captionSize = 28,
     this.draftText = '',
     this.draftId,
     this.draftSeconds = 0,
-    this.noteFont = NoteFont.inter,
+    this.noteFont = NoteFont.dmSans,
     this.animationsEnabled = true,
   });
   final List<Conversation> conversations;

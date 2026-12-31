@@ -1,10 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
-  <defs><linearGradient id="brand" x1="0" y1="0" x2="1" y2="0">
-    <stop stop-color="#A879E9"/><stop offset=".5" stop-color="#E6A9C5"/><stop offset="1" stop-color="#FFD68B"/>
-  </linearGradient></defs>
-  <rect width="100" height="100" rx="30" fill="url(#brand)"/>
-  <g stroke="#fff" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M26 25H73Q82 25 82 34V62Q82 71 73 71H48L30 82V71H26Q18 71 18 62V34Q18 25 26 25Z"/>
-    <path d="M33 43V54M44 36V60M55 40V56M66 45V52"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 176 176">
+  <title>ListenCare</title>
+  <defs>
+    <linearGradient id="voice" x2="1" y2="1">
+      <stop stop-color="#21cafa"/><stop offset=".5" stop-color="#1674ff"/><stop offset="1" stop-color="#3446e3"/>
+    </linearGradient>
+    <linearGradient id="note" x2="1" y2="1">
+      <stop stop-color="#6752f6"/><stop offset=".5" stop-color="#9354f5"/><stop offset="1" stop-color="#e574b7"/>
+    </linearGradient>
+    <path id="sound" d="M32 5H57C77 5 89 17 89 36S75 68 56 68H36L16 80Q11 83 12 77L15 61C-8 45 0 5 32 5Z"/>
+    <path id="words" d="M84 35H103C119 35 130 46 130 62Q130 76 118 84L120 96Q121 101 116 98L100 89H84C48 89 48 35 84 35Z"/>
+    <clipPath id="overlap"><use href="#sound"/></clipPath>
+  </defs>
+  <rect width="176" height="176" fill="#f4f7ff"/>
+  <g transform="translate(22 37)">
+    <use href="#sound" fill="url(#voice)"/>
+    <use href="#words" fill="url(#note)"/>
+    <use href="#words" fill="#4633d7" clip-path="url(#overlap)"/>
+    <path fill="none" stroke="white" stroke-linecap="round" stroke-width="4.5" d="M16.5 32v8M23.7 25v22M30.9 17.5v37M38.1 28v16M45.3 22.5v27M52.5 31.5v9M76 54h35M76 63h35M76 72h22"/>
   </g>
 </svg>

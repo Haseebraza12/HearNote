@@ -19,7 +19,10 @@ void main() {
         key: key,
         child: const Directionality(
           textDirection: TextDirection.ltr,
-          child: BrandMark(size: 1024),
+          child: ColoredBox(
+            color: Color(0xfff4f7ff),
+            child: Center(child: BrandMark(size: 768)),
+          ),
         ),
       ),
     );

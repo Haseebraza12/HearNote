@@ -1,4 +1,5 @@
 enum NoteFont {
+  dmSans('DM Sans', 'DMSans'),
   inter('Inter', 'Inter'),
   system('System', null),
   naskh('Noto Naskh Arabic', 'NotoNaskhArabic');

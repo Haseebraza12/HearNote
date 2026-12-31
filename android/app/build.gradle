@@ -23,8 +23,13 @@ if (flutterVersionName == null) {
     flutterVersionName = "1.0"
 }
 
+def keys = new Properties()
+def keyFile = rootProject.file("key.properties")
+if (keyFile.exists()) keyFile.withInputStream { keys.load(it) }
+
 android {
     namespace = "com.example.listencare"
+    sourceSets.main.assets.srcDir("../../assets/vosk_models/vosk-model-en")
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -38,22 +43,45 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.listencare"
+        applicationId = "app.listencare.notes"
         // You can update the following values to match your application needs.
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
         minSdk = 24
+        testInstrumentationRunner = "com.example.listencare.DecoderCheck"
         targetSdk = flutter.targetSdkVersion
         versionCode = flutterVersionCode.toInteger()
         versionName = flutterVersionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+    signingConfigs {
+        if (keyFile.exists()) {
+            production {
+                storeFile = rootProject.file(keys['storeFile'])
+                storePassword = keys['storePassword']
+                keyAlias = keys['keyAlias']
+                keyPassword = keys['keyPassword']
+            }
         }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".preview"
+        }
+        release {
+            // The store APK ships the ARM64 Flutter engine and TinyASR together.
+            if (project.findProperty("listenCarePreview") == "true") {
+                applicationIdSuffix = ".preview"
+                signingConfig = signingConfigs.debug
+            } else if (keyFile.exists()) {
+                signingConfig = signingConfigs.production
+            }
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(["**/armeabi-v7a/**", "**/x86_64/**", "**/x86/**"])
     }
 }
 

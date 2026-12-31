@@ -9,8 +9,24 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity: FlutterActivity() {
+    private var tiny: TinyCapture? = null
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        if (code == TinyCapture.REQUEST) {
+            tiny?.permissionResult()
+        } else {
+            super.onRequestPermissionsResult(code, permissions, results)
+        }
+    }
+
+    override fun onDestroy() {
+        tiny?.dispose()
+        super.onDestroy()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        tiny = TinyCapture(this, MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "listencare/tinyasr"))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
             "listencare/speech_capabilities").setMethodCallHandler { call, result ->
             if (call.method == "isRecognitionAvailable") {

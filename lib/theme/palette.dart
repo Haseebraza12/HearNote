@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
 
 abstract final class Palette {
-  static const ink = Color(0xFF181610);
-  static const muted = Color(0xFF77737E);
-  static const purple = Color(0xFFA879E9);
-  static const pink = Color(0xFFE6A9C5);
-  static const gold = Color(0xFFFFD68B);
-  static const lavender = Color(0xFFF5F0FE);
-  static const line = Color(0xFFE8E5EA);
+  static const canvas = Colors.white;
+  static const ink = Color(0xFF16213A);
+  static const muted = Color(0xFF43516B);
+  static const action = Color(0xFF124FC8);
+  static const live = Color(0xFF0284C7);
+  static const composer = Color(0xFFEEF3FF);
+  static const line = Color(0xFFDAE2F8);
   static const gradient = LinearGradient(
-    colors: [purple, pink, gold],
-    begin: Alignment.centerLeft,
-    end: Alignment.centerRight,
+    colors: [Color(0xff0959d8), Color(0xff4f45cc)],
   );
 }

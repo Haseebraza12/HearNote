@@ -7,12 +7,14 @@ import '../../captions/domain/note_preferences.dart';
 
 /// A single versioned document avoids partial settings/library writes.
 class PreferencesStore implements LocalStore {
+  PreferencesStore({this.defaultMode = RecognitionMode.device});
+  final RecognitionMode defaultMode;
   static const key = 'listencare.state.v2';
   @override
   Future<SavedState> read() async {
     final preferences = await SharedPreferences.getInstance();
     final raw = preferences.getString(key);
-    if (raw == null) return const SavedState();
+    if (raw == null) return SavedState(mode: defaultMode);
     final json = jsonDecode(raw) as Map<String, dynamic>;
     if (json['schemaVersion'] != 2) {
       throw const FormatException('Unsupported saved-data version.');
@@ -24,7 +26,7 @@ class PreferencesStore implements LocalStore {
       recentSearches: (json['recentSearches'] as List).cast<String>(),
       language: CaptionLanguage.values.byName(json['language'] as String),
       mode: RecognitionMode.values.byName(json['mode'] as String),
-      captionSize: (json['captionSize'] as num).toDouble().clamp(18, 36),
+      captionSize: (json['captionSize'] as num).toDouble().clamp(18, 48),
       draftText: json['draftText'] as String? ?? '',
       draftId: json['draftId'] as String?,
       draftSeconds: json['draftSeconds'] as int? ?? 0,

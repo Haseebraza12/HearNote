@@ -1,21 +1,20 @@
 # ListenCare
 
-ListenCare is an English and Urdu **editable notepad with optional microphone dictation**. Type a note, dictate into it, pause to correct words, and save it locally. The notepad opens first and remains usable when speech recognition is unavailable.
+A Flutter notepad for face-to-face conversations. Tap the field to type, the microphone to dictate, or the voice icon to start live reading. Tap X to stop listening and keep the words. Pause to edit or switch languages without clearing your message. The two-bubble mark represents speech becoming readable text. Reading view supports live text, enlargement and color inversion. The home screen, history, language chooser and settings use DM Sans, script fallbacks and soft gradients.
 
-Version 2.1 uses one notepad screen with white and lavender surfaces. The top bar opens Settings, Saved notes, and the note-actions menu. There is no bottom navigation or multi-panel dashboard. A compact microphone at the bottom pulses during confirmed listening; idle and unavailable states stay still.
+## Android speech
 
-## Features
+New Android installs default to offline [Telegram TinyASR](https://huggingface.co/TelegramMessenger/TinyASR). English, Urdu, Hindi, Marathi, Russian and Ukrainian are selectable. Each session recognizes one language. The note's last selected language determines its editing direction and saved language filter. Speech recognition can make mistakes.
 
-- Editable multiline notes with copy, save, reopen, update, and confirmed deletion. Saving keeps the current note open; repeated saves update the same note. Save/copy/new-note actions live in the top menu.
-- Debounced local draft recovery, including typed text, dictated text, language, and elapsed dictation time. Saving an existing note updates it without creating duplicates.
-- Dictation replaces interim hypotheses without repeating words. Pause to edit; resume appends a new speech session after your corrected note.
-- Actual recognizer startup confirmation, recoverable error messages, retry, and Android speech-settings access. Failed recognition preserves the note and restores editing.
-- Settings on the main screen control font family, text size, microphone animation, English/Urdu, and device-service/offline-only mode. Urdu uses RTL. Motion respects the OS reduced-motion preference.
-- Saved notes include local search and language filters. No account, sample records, or fabricated activity.
+The Android app bundles the two compressed INT4 packs and Silero VAD from [upstream revision c2e03f26](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84). Android packages their uncompressed contents under assets/tinyasr. First use streams each required model to cache. Allow around 84 MB for cached models when both packs are used. A background worker converts 16 kHz mono PCM to float and feeds the streaming C API through JNI. Partial and committed words form one session snapshot. Stop flushes final events. No microphone audio is written to storage.
+
+Prebuilt native libraries target Android ARM64 and x86-64 emulators. To refresh them on Linux, install the Android NDK 28.2.13676358 and a Rust toolchain with aarch64-linux-android and x86_64-linux-android targets. Run `tool/build_tinyasr.sh`. It verifies model blobs against the pinned revision. TinyASR uses Apache 2.0 and Silero VAD uses MIT. See assets/licenses.
+
+The device recognizer remains available on supported platforms. TinyASR is Android-specific. See [Palm Store preparation and data handling](docs/palm-store.md).
 
 ## Run and verify
 
-Validated with Flutter 3.47.7 / Dart 3.13.5; the resolved dependencies require Flutter 3.44+ / Dart 3.12+. Use JDK 17 for Android. Android requires API 24+; enforced offline recognition requires Android 12/API 31+ with an available on-device recognizer and the selected language pack. iOS/macOS require their normal Flutter/Xcode toolchains.
+Validated with Flutter 3.47.7 / Dart 3.13.5; the resolved dependencies require Flutter 3.44+ / Dart 3.12+. Use JDK 17 for Android. Android requires API 24+; the optional Android system offline recognizer requires Android 12/API 31+ with an available on-device recognizer and the selected language pack. iOS/macOS require their normal Flutter/Xcode toolchains.
 
 ```sh
 flutter pub get
@@ -47,13 +46,13 @@ The icon generator currently changes `ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET
 
 **Device service** uses `speech_to_text` 7.5 and the OS/browser recognizer. It avoids downloading bundled inference models. The provider may process audio online, and Urdu availability varies by device.
 
-**Offline only** requests local recognition and refuses to start if the platform cannot enforce it. Android has an additional native capability check to prevent the package's default-recognizer fallback. Apple platforms use the package's required-on-device recognition. Browser offline mode is disabled. A setting does not install an Urdu model: an unsupported/missing language pack produces an explanation instead of silently switching to English or online processing.
+**Offline only (system service)** requests local recognition and refuses to start if the platform cannot enforce it. Android has an additional native capability check to prevent the package's default-recognizer fallback. Apple platforms use the package's required-on-device recognition. Browser offline mode is disabled. A setting does not install an Urdu model: an unsupported/missing language pack produces an explanation instead of silently switching to English or online processing.
 
 The OS can end listening after silence or a session limit. Your note is preserved and the microphone can be tapped to continue; this is not an always-on recognizer. Audio is not recorded or saved by ListenCare. Drafts and saved text use device-local app storage, not a server or backup service.
 
 ## Android microphone setup
 
-Dictation needs an installed and enabled Android `RecognitionService`. A plain AOSP emulator can have microphone permission but no speech provider. The app now checks for this before capture and explains the problem rather than showing a running timer.
+Only platform-service dictation needs an installed and enabled Android `RecognitionService`. A plain AOSP emulator can have microphone permission but no speech provider. The app now checks for this before capture and explains the problem rather than showing a running timer.
 
 Use a Google Play emulator image with an enabled speech provider, or a physical phone with speech recognition configured. Check microphone permission for both ListenCare and the provider (for example, the Google app), allow host microphone input in emulator Extended Controls, and verify recognition in the provider itself. Device-service mode may also need internet. These requirements come from the [speech plugin's Android troubleshooting guide](https://github.com/csdcorp/speech_to_text/blob/main/speech_to_text/README.md#not-working-on-an-android-emulator).
 
@@ -80,11 +79,4 @@ lib/
 
 Presentation talks to `CaptionController`; speech/storage implementations are injected through interfaces. There is one recognizer, no speech plugin inside screen state, and no permanently closed static stream.
 
-Behavior is recorded in [the specifications](docs/specs/), including the restored notepad requirements. Update acceptance tests alongside behavioral changes and run the CI checks. [ADR 001](docs/decisions/001-architecture-and-speech.md) records the engine/architecture decision and future downloadable multilingual engine tradeoffs. [The audit](docs/verification.md) distinguishes automated verification from device acceptance still required.
-
-The old unused model archives remain in the repository but are **not included in the application bundle**. The model under `vosk-model-ur` is Indian English, not Urdu. Legacy generated files under `assets/images/build/` are also excluded from the bundle and ignored for future additions.
-
-## Original 2024 screenshots
-
-![Original splash](https://github.com/user-attachments/assets/1d5095d7-9657-42fc-a21e-605ad2961533)
-![Original application](https://github.com/user-attachments/assets/4bed543e-ad7b-4828-ab54-e4aba2891c0e)
+The Android TinyCapture worker and android/tinyasr/bridge.c are separate from the platform speech adapter. The older architecture decisions and verification report describe the pre-3.0 implementation. Legacy files under assets/images/build and the old Vosk archives are excluded from the app.

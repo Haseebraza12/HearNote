@@ -21,7 +21,7 @@ void main() {
       expect(find.byTooltip('Saved notes'), findsOneWidget);
       final editor = find.byKey(const ValueKey('note-editor'));
       await tester.enterText(editor, 'A simple notepad');
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(c.transcript, 'A simple notepad');
       expect(tester.getSize(editor).height, greaterThan(300));
       await tester.pumpWidget(const SizedBox());
@@ -65,7 +65,7 @@ void main() {
   );
 
   testWidgets(
-    'ANIM-01 pulse moves while listening and stops when paused or reduced',
+    'ANIM-01 glow moves while listening and stops when paused or reduced',
     (tester) async {
       Widget control({
         required bool listening,
@@ -74,34 +74,39 @@ void main() {
       }) => MaterialApp(
         home: MediaQuery(
           data: MediaQueryData(disableAnimations: reduced),
-          child: MicrophoneControl(
+          child: SpeechSurface(
             listening: listening,
-            connecting: false,
+
             animationsEnabled: enabled,
-            onPressed: () {},
+            child: const SizedBox(),
           ),
         ),
       );
-      double scale() => tester
-          .widget<Transform>(find.byKey(const ValueKey('microphone-pulse')))
-          .transform
-          .storage[0];
+      double phase() =>
+          (tester
+                      .widget<CustomPaint>(
+                        find.byKey(const ValueKey('listening-glow')),
+                      )
+                      .painter!
+                  as ListeningGlow)
+              .phase
+              .value;
       await tester.pumpWidget(control(listening: true));
-      final first = scale();
+      final first = phase();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(scale(), isNot(first));
+      expect(phase(), isNot(first));
       await tester.pumpWidget(control(listening: false));
-      final paused = scale();
+      final paused = phase();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(scale(), paused);
+      expect(phase(), paused);
       await tester.pumpWidget(control(listening: true, reduced: true));
-      final reduced = scale();
+      final reduced = phase();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(scale(), reduced);
+      expect(phase(), reduced);
       await tester.pumpWidget(control(listening: true, enabled: false));
-      final disabled = scale();
+      final disabled = phase();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(scale(), disabled);
+      expect(phase(), disabled);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -159,4 +164,30 @@ void main() {
       c.dispose();
     },
   );
+
+  testWidgets('Live shortcut starts the reader and X retains spoken words', (
+    tester,
+  ) async {
+    final engine = FakeSpeechEngine();
+    final c = CaptionController(engine: engine, store: MemoryStore());
+    await tester.pumpWidget(ListenCareApp(controller: c));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.add), findsNothing);
+    expect(find.byIcon(Icons.videocam), findsNothing);
+    await tester.tap(find.byTooltip('Start live reading'));
+    await tester.pumpAndSettle();
+    expect(c.isListening, isTrue);
+    engine.emit('Good morning');
+    await tester.pump();
+    expect(find.text('Good morning'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back to note'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.byTooltip('Stop listening'));
+    await tester.pumpAndSettle();
+    expect(c.isListening, isFalse);
+    expect(c.transcript, 'Good morning');
+    expect(engine.starts, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

@@ -155,7 +155,7 @@ void main() {
     expect(controller.conversations, hasLength(1));
   });
   test(
-    'SET-01/02 settings persist and language cannot relabel an unsaved draft',
+    'SET-01/02 settings persist and language can change within an unsaved draft',
     () async {
       await controller.updateSettings(
         language: CaptionLanguage.urdu,
@@ -166,9 +166,10 @@ void main() {
       await controller.stop();
       expect(
         await controller.updateSettings(language: CaptionLanguage.english),
-        isFalse,
+        isTrue,
       );
-      expect(controller.language, CaptionLanguage.urdu);
+      expect(controller.language, CaptionLanguage.english);
+      expect(store.state.draftText, 'سلام');
       expect(store.state.captionSize, 30);
     },
   );

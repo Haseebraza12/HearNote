@@ -1,3 +1,4 @@
+import '../widgets/backdrop.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -51,6 +52,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle:
+          MediaQuery.disableAnimationsOf(context) || !c.animationsEnabled
+          ? AnimationStyle.noAnimation
+          : const AnimationStyle(
+              duration: Duration(milliseconds: 200),
+              reverseDuration: Duration(milliseconds: 200),
+            ),
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.white,
@@ -161,20 +169,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFFCFAFF),
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 880),
-          child: ListenableBuilder(
-            listenable: c,
-            builder: (_, _) => LiveCaptionPanel(
-              controller: c,
-              onNotes: _notes,
-              onSettings: _settings,
-              onSave: _save,
-              onClear: _clear,
-              onCopy: _copy,
+    body: NoteBackdrop(
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 880),
+            child: ListenableBuilder(
+              listenable: c,
+              builder: (_, _) => LiveCaptionPanel(
+                controller: c,
+                onNotes: _notes,
+                onSettings: _settings,
+                onSave: _save,
+                onClear: _clear,
+                onCopy: _copy,
+              ),
             ),
           ),
         ),

@@ -9,8 +9,15 @@ import '../../library/domain/conversation.dart';
 enum CaptureState { idle, starting, listening, stopping }
 
 class CaptionController extends ChangeNotifier {
-  CaptionController({required this._engine, required this._store});
-  final SpeechEngine _engine;
+  CaptionController({
+    required SpeechEngine engine,
+    required this._store,
+    this.tinyEngine,
+  }) : _device = engine;
+  final SpeechEngine _device;
+  final SpeechEngine? tinyEngine;
+  SpeechEngine get _engine =>
+      mode == RecognitionMode.tiny ? tinyEngine! : _device;
   final LocalStore _store;
   final TranscriptBuffer _buffer = TranscriptBuffer();
   final Stopwatch _clock = Stopwatch();
@@ -33,8 +40,8 @@ class CaptionController extends ChangeNotifier {
   CaptureState state = CaptureState.idle;
   CaptionLanguage language = CaptionLanguage.english;
   RecognitionMode mode = RecognitionMode.device;
-  double captionSize = 22;
-  NoteFont noteFont = NoteFont.inter;
+  double captionSize = 28;
+  NoteFont noteFont = NoteFont.dmSans;
   bool animationsEnabled = true;
   String? error;
   List<Conversation> _conversations = [];
@@ -80,7 +87,9 @@ class CaptionController extends ChangeNotifier {
       _conversations = List.of(saved.conversations);
       _recentSearches = List.of(saved.recentSearches);
       language = saved.language;
-      mode = saved.mode;
+      mode = saved.mode == RecognitionMode.tiny && tinyEngine == null
+          ? RecognitionMode.offline
+          : saved.mode;
       captionSize = saved.captionSize;
       noteFont = saved.noteFont;
       animationsEnabled = saved.animationsEnabled;
@@ -106,10 +115,12 @@ class CaptionController extends ChangeNotifier {
     _emit();
     try {
       if (!_initialized) {
-        _initialized = await _engine.initialize(
+        final initialized = await _engine.initialize(
           onStatus: _onStatus,
           onError: _onError,
         );
+        if (_disposed || generation != _generation) return;
+        _initialized = initialized;
       }
       if (_disposed || generation != _generation) return;
       if (!_initialized) {
@@ -142,7 +153,7 @@ class CaptionController extends ChangeNotifier {
       _buffer.beginSession();
       await _engine.listen(
         locale: locale,
-        offline: mode == RecognitionMode.offline,
+        offline: mode != RecognitionMode.device,
         onResult: (result) {
           if (_disposed || generation != _generation) return;
           // Interim and final callbacks replace the SAME session hypothesis.
@@ -191,9 +202,10 @@ class CaptionController extends ChangeNotifier {
       } else {
         await _engine.stop();
       }
-    } catch (_) {
-      error =
-          'The microphone could not stop normally. Your captions are still here.';
+    } catch (e) {
+      error = e.toString().contains('no_match')
+          ? 'No speech detected. Move closer to the microphone and try again.'
+          : 'The microphone could not stop normally. Your captions are still here.';
       try {
         await _engine.cancel();
       } catch (_) {
@@ -231,6 +243,11 @@ class CaptionController extends ChangeNotifier {
     if (message.contains('permission') || message.contains('denied')) {
       return 'Microphone or speech permission was denied. Enable it in your device settings and try again.';
     }
+    if (mode == RecognitionMode.tiny) {
+      return message.contains('audio')
+          ? 'Check microphone access and close other recording apps, then retry.'
+          : 'TinyASR could not load the offline model for ${language.label}. Check free space or select a device recognizer in Settings.';
+    }
     if (mode == RecognitionMode.offline) {
       return 'Offline speech is unavailable for ${language.label} on this device. Install an offline language pack or choose Device service in Settings. No online fallback was used.';
     }
@@ -263,6 +280,7 @@ class CaptionController extends ChangeNotifier {
     _clock.stop();
     _ticker?.cancel();
     _ticker = null;
+    ++_generation;
     state = CaptureState.idle;
     if (!_disposed) _scheduleDraftSave();
     _emit();
@@ -398,12 +416,7 @@ class CaptionController extends ChangeNotifier {
     bool? animationsEnabled,
   }) async {
     if (isBusy || state != CaptureState.idle) return false;
-    if (hasDraft && language != null && language != this.language) {
-      error =
-          'Save or clear your current conversation before changing its language.';
-      _emit();
-      return false;
-    }
+    if (mode == RecognitionMode.tiny && tinyEngine == null) return false;
     _saving = true;
     final saved = await _persist(
       language: language,
@@ -414,6 +427,7 @@ class CaptionController extends ChangeNotifier {
     );
     if (saved) {
       this.language = language ?? this.language;
+      if (mode != null && mode != this.mode) _initialized = false;
       this.mode = mode ?? this.mode;
       this.captionSize = captionSize ?? this.captionSize;
       this.noteFont = noteFont ?? this.noteFont;

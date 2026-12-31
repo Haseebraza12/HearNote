@@ -219,12 +219,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(ListenCareApp(controller: c));
-    expect(find.byTooltip('Clear notepad'), findsOneWidget);
-    final clear = tester.widget<IconButton>(
-      find.byKey(const ValueKey('clear-notepad')),
-    );
-    expect(clear.onPressed, isNull);
-
+    expect(find.byTooltip('Clear notepad'), findsNothing);
     await tester.enterText(
       find.byKey(const ValueKey('note-editor')),
       'Draft to clear',
@@ -238,12 +233,7 @@ void main() {
 
     expect(c.transcript, isEmpty);
     expect(find.text('Draft to clear'), findsNothing);
-    expect(
-      tester
-          .widget<IconButton>(find.byKey(const ValueKey('clear-notepad')))
-          .onPressed,
-      isNull,
-    );
+    expect(find.byTooltip('Clear notepad'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 }

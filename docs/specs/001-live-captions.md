@@ -16,7 +16,7 @@ The editable English/Urdu notepad is the primary experience. Microphone dictatio
 - CAP-06: Recognition must explicitly use the selected language. Prefer en-US / ur-PK, then the same language family; never fall back from Urdu to English.
 - CAP-07: Backgrounding stops capture. Disposing releases the microphone and timers. Do not start capture automatically on launch.
 - CAP-08: Device service uses the platform recognizer. Offline only requires a verified local recognizer and on-device processing; unsupported environments must fail without online fallback.
-- CAP-09: Notes are editable while paused, selectable, size-adjustable (18–36), and RTL in Urdu. Controls have accessible labels and 48+ logical-pixel tap targets. Reduced-motion preferences stop the decorative ring.
+- CAP-09: Notes are editable while paused, selectable, size-adjustable (18–48), and RTL in Urdu. Controls have accessible labels and 48+ logical-pixel tap targets. Reduced-motion preferences keep the listening glow still.
 - CAP-10: Platform recognizers impose silence/session limits. Display a paused state and preserve text, allowing explicit resume. Do not promise uninterrupted transcription.
 
 - CAP-11: Android checks for a registered speech recognition service before requesting capture. Missing services produce actionable guidance. The listening indicator and timer begin only after confirmed recognition startup.

@@ -1,6 +1,10 @@
 enum CaptionLanguage {
   english('English', 'en', 'en-US'),
-  urdu('اردو', 'ur', 'ur-PK');
+  urdu('اردو', 'ur', 'ur-PK'),
+  hindi('हिन्दी', 'hi', 'hi-IN'),
+  marathi('मराठी', 'mr', 'mr-IN'),
+  russian('Русский', 'ru', 'ru-RU'),
+  ukrainian('Українська', 'uk', 'uk-UA');
 
   const CaptionLanguage(this.label, this.code, this.preferredLocale);
   final String label;
@@ -8,7 +12,14 @@ enum CaptionLanguage {
   final String preferredLocale;
 }
 
-enum RecognitionMode { device, offline }
+enum RecognitionMode {
+  tiny('TinyASR · Offline'),
+  device('Device service'),
+  offline('Offline only');
+
+  const RecognitionMode(this.label);
+  final String label;
+}
 
 class SpeechUpdate {
   const SpeechUpdate(this.words, {this.isFinal = false});

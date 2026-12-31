@@ -18,7 +18,9 @@ Future<void> capture(WidgetTester tester, String name) async {
     find.byKey(const ValueKey('preview')),
   );
   await tester.runAsync(() async {
-    final image = await boundary.toImage(pixelRatio: 1);
+    final image = await boundary.toImage(
+      pixelRatio: tester.view.devicePixelRatio,
+    );
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     final directory = Directory('artifacts/previews');
     await directory.create(recursive: true);
@@ -35,7 +37,12 @@ void main() {
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
-    for (final family in ['Inter', 'NotoNaskhArabic']) {
+    for (final family in [
+      'Inter',
+      'DMSans',
+      'NotoNaskhArabic',
+      'NotoSansDevanagari',
+    ]) {
       final loader = FontLoader(family)
         ..addFont(rootBundle.load('assets/fonts/$family.ttf'));
       await loader.load();
@@ -207,10 +214,7 @@ void main() {
     await tester.tap(find.byTooltip('Saved notes'));
     await tester.pumpAndSettle();
     expect(find.text('Saved notes'), findsOneWidget);
-    expect(
-      find.textContaining('No speech recognition service'),
-      findsNothing,
-    );
+    expect(find.textContaining('No speech recognition service'), findsNothing);
     expect(find.textContaining('No saved notes yet'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
@@ -262,4 +266,98 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets(
+    'Android note, text controls, live speech, reader, settings and library',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2220);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final engine = FakeSpeechEngine();
+      final c = CaptionController(
+        engine: FakeSpeechEngine(),
+        tinyEngine: engine,
+        store: MemoryStore()
+          ..state = SavedState(
+            mode: RecognitionMode.tiny,
+            conversations: [
+              for (final (index, words) in [
+                'Dinner is ready. Come sit with us.',
+                'آج موسم بہت اچھا ہے۔',
+                'Would you like some tea?',
+              ].indexed)
+                Conversation(
+                  id: '$index',
+                  text: words,
+                  language: index == 1
+                      ? CaptionLanguage.urdu
+                      : CaptionLanguage.english,
+                  createdAt: DateTime(2026, 12, 19 - index),
+                  durationSeconds: 0,
+                ),
+            ],
+          ),
+      );
+      await c.load();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: const ValueKey('preview'),
+          child: ListenCareApp(controller: c),
+        ),
+      );
+      Future<void> tap(String tooltip) async {
+        await tester.tap(find.byTooltip(tooltip));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> shot(String name) async {
+        await tester.pumpAndSettle();
+        await capture(tester, 'android-$name');
+      }
+
+      await shot('home');
+      await tester.tap(find.byTooltip('Start listening'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await capture(tester, 'android-listening');
+      await tap('Stop listening');
+      expect(c.isListening, isFalse);
+      await tap('Text size');
+      await shot('size');
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      await tap('Settings');
+      await shot('settings');
+      await tap('Close settings');
+      await tap('Saved notes');
+      await shot('saved');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tap('Speech language');
+      await shot('languages');
+      await tester.tap(find.text('اردو'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Start listening'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      engine.emit('ابو، چائے تیار ہے۔ کیا ہم باہر بیٹھیں؟');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 300));
+      await capture(tester, 'android-speaking');
+      await tap('Pause listening');
+      await tap('Reading view');
+      await shot('urdu');
+      await tap('Invert colors');
+      await shot('contrast');
+      await tap('Back to note');
+      await c.updateSettings(language: CaptionLanguage.english);
+      c.updateDraft('Dad, would you like to go for a walk after breakfast?');
+      await c.flushDraft();
+      await shot('note');
+      await tap('Reading view');
+      await shot('reading');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

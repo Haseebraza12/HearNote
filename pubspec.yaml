@@ -1,5 +1,5 @@
-name: listencare
-description: Accessible English and Urdu live captions and private conversation notes.
+name: hearnote
+description: HearNote combines typing, multilingual speech recognition and large print for face-to-face conversations.
 publish_to: 'none'
 version: 3.0.0+4
 
@@ -42,15 +42,15 @@ flutter_launcher_icons:
   android: true
   ios: true
   remove_alpha_ios: true
-  image_path: assets/brand/listencare.png
+  image_path: assets/brand/hearnote.png
   web:
     generate: true
-    image_path: assets/brand/listencare.png
+    image_path: assets/brand/hearnote.png
     background_color: '#F7F2FF'
     theme_color: '#A87BEF'
   windows:
     generate: true
-    image_path: assets/brand/listencare.png
+    image_path: assets/brand/hearnote.png
   macos:
     generate: true
-    image_path: assets/brand/listencare.png
+    image_path: assets/brand/hearnote.png

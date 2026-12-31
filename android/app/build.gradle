@@ -28,7 +28,7 @@ def keyFile = rootProject.file("key.properties")
 if (keyFile.exists()) keyFile.withInputStream { keys.load(it) }
 
 android {
-    namespace = "com.example.listencare"
+    namespace = "com.example.hearnote"
     sourceSets.main.assets.srcDir("../../assets/vosk_models/vosk-model-en")
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -43,11 +43,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.listencare.notes"
+        applicationId = project.findProperty("hearNoteApplicationId") ?: "app.hearnote.notes"
         // You can update the following values to match your application needs.
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
         minSdk = 24
-        testInstrumentationRunner = "com.example.listencare.DecoderCheck"
+        testInstrumentationRunner = "com.example.hearnote.DecoderCheck"
         targetSdk = flutter.targetSdkVersion
         versionCode = flutterVersionCode.toInteger()
         versionName = flutterVersionName
@@ -69,7 +69,7 @@ android {
         }
         release {
             // The store APK ships the ARM64 Flutter engine and TinyASR together.
-            if (project.findProperty("listenCarePreview") == "true") {
+            if (project.findProperty("hearNotePreview") == "true") {
                 applicationIdSuffix = ".preview"
                 signingConfig = signingConfigs.debug
             } else if (keyFile.exists()) {

@@ -10,7 +10,7 @@ extern int vosk_recognizer_accept_waveform_s(void *, const short *, int);
 extern const char *vosk_recognizer_result(void *);
 extern const char *vosk_recognizer_partial_result(void *);
 extern const char *vosk_recognizer_final_result(void *);
-#define V(name) Java_com_example_listencare_VoskDecoder_##name
+#define V(name) Java_com_example_hearnote_VoskDecoder_##name
 
 JNIEXPORT jlong JNICALL V(load)(JNIEnv *e, jobject self, jstring path) {
     vosk_set_log_level(-1);

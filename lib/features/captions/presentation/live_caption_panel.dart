@@ -6,6 +6,48 @@ import '../../../widgets/brand_mark.dart';
 import '../../../widgets/design_components.dart';
 import '../../../widgets/microphone_control.dart';
 
+class _ReviewEditor extends TextEditingController {
+  _ReviewEditor(this.c) : super(text: c.transcript);
+  final CaptionController c;
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    if (c.review.isEmpty || value.composing.isValid || text != c.transcript) {
+      return super.buildTextSpan(
+        context: context,
+        style: style,
+        withComposing: withComposing,
+      );
+    }
+    final spans = <TextSpan>[];
+    var index = 0;
+    for (final item in c.review) {
+      if (item.start < index ||
+          item.start > text.length ||
+          !text.startsWith(item.word, item.start)) {
+        continue;
+      }
+      spans.add(TextSpan(text: text.substring(index, item.start)));
+      spans.add(
+        TextSpan(
+          text: item.word,
+          style: const TextStyle(
+            backgroundColor: Color(0xffffe8ac),
+            decoration: TextDecoration.underline,
+            decorationColor: Color(0xff824900),
+          ),
+        ),
+      );
+      index = item.start + item.word.length;
+    }
+    spans.add(TextSpan(text: text.substring(index)));
+    return TextSpan(style: style, children: spans);
+  }
+}
+
 enum NoteAction { save, copy, newNote }
 
 class LiveCaptionPanel extends StatefulWidget {
@@ -36,7 +78,7 @@ class _LiveCaptionPanelState extends State<LiveCaptionPanel> {
   @override
   void initState() {
     super.initState();
-    _editor = TextEditingController(text: c.transcript);
+    _editor = _ReviewEditor(c);
   }
 
   @override
@@ -158,7 +200,7 @@ class _LiveCaptionPanelState extends State<LiveCaptionPanel> {
         const SizedBox(width: 6),
         const Expanded(
           child: Text(
-            'ListenCare',
+            'HearNote',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -251,9 +293,7 @@ class _LiveCaptionPanelState extends State<LiveCaptionPanel> {
     );
   }
 
-  TextDirection get _direction => c.language == CaptionLanguage.urdu
-      ? TextDirection.rtl
-      : TextDirection.ltr;
+  TextDirection get _direction => c.rtl ? TextDirection.rtl : TextDirection.ltr;
   TextStyle get _style => TextStyle(
     fontFamily: c.noteFont.family,
     fontFamilyFallback: const [
@@ -296,6 +336,79 @@ class _LiveCaptionPanelState extends State<LiveCaptionPanel> {
     ),
   );
 
+  Future<void> _review() async {
+    _focus.unfocus();
+    final item = await showModalBottomSheet<ReviewWord>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) => ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text(
+            'Check uncertain speech',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const Text(
+            'Tap a word or phrase to edit it. These are estimates for the latest dictation.',
+          ),
+          for (final w in c.review)
+            ListTile(
+              title: Text(w.word),
+              subtitle: Text(
+                c.transcript.substring(
+                  (w.start - 18).clamp(0, w.start),
+                  (w.start + w.word.length + 18).clamp(
+                    w.start,
+                    c.transcript.length,
+                  ),
+                ),
+              ),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: () => Navigator.pop(context, w),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || item == null) return;
+    var replacement = item.word;
+    final suggestion = c.speech.suggestion(item.word);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Check wording'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                initialValue: item.word,
+                onChanged: (v) => replacement = v,
+                maxLines: null,
+              ),
+              if (suggestion != null)
+                TextButton(
+                  onPressed: () => Navigator.pop(context, suggestion),
+                  child: Text('Use $suggestion'),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, replacement.trim()),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && result != null) c.correct(item, result);
+  }
+
   Widget _tools(bool compact) => Row(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
@@ -320,7 +433,9 @@ class _LiveCaptionPanelState extends State<LiveCaptionPanel> {
 
   Future<void> _pickLanguage() async {
     _focus.unfocus();
-    final language = await showModalBottomSheet<CaptionLanguage>(
+    final automatic =
+        c.mode == RecognitionMode.tiny && c.speech.detection != 'manual';
+    final language = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -343,15 +458,40 @@ class _LiveCaptionPanelState extends State<LiveCaptionPanel> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
+              if (c.mode == RecognitionMode.tiny)
+                for (final option in const {
+                  'pair': 'Urdu + English',
+                  'auto': 'Detect language',
+                }.entries)
+                  ListTile(
+                    leading: const Icon(Icons.translate),
+                    title: Text(option.value),
+                    subtitle: Text(
+                      option.key == 'pair'
+                          ? 'Pause when switching languages.'
+                          : 'Choose among six built-in languages.',
+                    ),
+                    selected: c.speech.detection == option.key,
+                    trailing: c.speech.detection == option.key
+                        ? const Icon(Icons.check_circle_rounded)
+                        : null,
+                    onTap: () => Navigator.pop(context, option.key),
+                  ),
               for (final lang in CaptionLanguage.values)
                 ListTile(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  selected: lang == c.language,
+                  subtitle: c.mode == RecognitionMode.tiny && lang.extra
+                      ? const Text('Optional pack · Offline speech settings')
+                      : c.mode == RecognitionMode.vosk &&
+                            lang != CaptionLanguage.english
+                      ? const Text('Switch to TinyASR')
+                      : null,
+                  selected: !automatic && lang == c.language,
                   selectedTileColor: Palette.composer,
                   title: Text(lang.label, style: const TextStyle(fontSize: 19)),
-                  trailing: lang == c.language
+                  trailing: !automatic && lang == c.language
                       ? const Icon(Icons.check_circle_rounded)
                       : null,
                   onTap: () => Navigator.pop(context, lang),
@@ -368,7 +508,11 @@ class _LiveCaptionPanelState extends State<LiveCaptionPanel> {
         ),
       ),
     );
-    if (mounted && language != null) await c.updateSettings(language: language);
+    if (!mounted) return;
+    if (language is CaptionLanguage) await c.updateSettings(language: language);
+    if (language is String) {
+      await c.updateSettings(speech: c.speech.withValue('detection', language));
+    }
   }
 
   Widget _language() => Tooltip(
@@ -390,7 +534,7 @@ class _LiveCaptionPanelState extends State<LiveCaptionPanel> {
               const SizedBox(width: 7),
               Flexible(
                 child: Text(
-                  c.language.label,
+                  c.languageLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -421,6 +565,7 @@ class _LiveCaptionPanelState extends State<LiveCaptionPanel> {
     builder: (context, box) {
       final inline = box.maxHeight < 150;
       return SpeechSurface(
+        level: c.voiceLevel,
         listening: c.isListening,
         animationsEnabled: c.animationsEnabled,
         child: Stack(
@@ -632,7 +777,27 @@ class _LiveCaptionPanelState extends State<LiveCaptionPanel> {
                         if (!tiny)
                           SizedBox(
                             height: 48,
-                            child: Center(child: _language()),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Flexible(child: _language()),
+                                if (c.review.isNotEmpty &&
+                                    c.state == CaptureState.idle)
+                                  Flexible(
+                                    child: TextButton.icon(
+                                      icon: const Icon(
+                                        Icons.spellcheck_rounded,
+                                      ),
+                                      label: Text(
+                                        'Review (${c.review.length})',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      onPressed: c.isBusy ? null : _review,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         if (c.error != null)
                           Material(
@@ -726,115 +891,122 @@ class _ReadingViewState extends State<ReadingView> {
         }
         return Scaffold(
           backgroundColor: dark ? Colors.black : Colors.white,
-          body: SafeArea(
-            child: Column(
-              children: [
-                Container(
-                  margin: const EdgeInsets.all(14),
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(
-                    color: dark ? const Color(0xff1b2234) : Palette.composer,
-                    borderRadius: BorderRadius.circular(40),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      IconButton(
-                        color: ink,
-                        tooltip: 'Back to note',
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.arrow_back),
-                      ),
-                      IconButton(
-                        color: ink,
-                        tooltip: 'Smaller text',
-                        onPressed: size <= 24
-                            ? null
-                            : () => setState(
-                                () => size = (size - 4).clamp(24, 80),
-                              ),
-                        icon: const Icon(Icons.text_decrease),
-                      ),
-                      IconButton(
-                        color: ink,
-                        tooltip: 'Larger text',
-                        onPressed: size >= 80
-                            ? null
-                            : () => setState(
-                                () => size = (size + 4).clamp(24, 80),
-                              ),
-                        icon: const Icon(Icons.text_increase),
-                      ),
-                      IconButton(
-                        color: ink,
-                        tooltip: 'Invert colors',
-                        onPressed: () => setState(() => dark = !dark),
-                        icon: const Icon(Icons.contrast),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Scrollbar(
-                    controller: scroll,
-                    child: ListView(
-                      controller: scroll,
-                      padding: const EdgeInsets.all(20),
+          body: SpeechSurface(
+            reader: true,
+            dark: dark,
+            level: c.voiceLevel,
+            listening: c.isListening,
+            animationsEnabled: c.animationsEnabled,
+            child: SafeArea(
+              child: Column(
+                children: [
+                  Container(
+                    margin: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: dark ? const Color(0xff1b2234) : Palette.composer,
+                      borderRadius: BorderRadius.circular(40),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            c.hasDraft
-                                ? c.transcript
-                                : c.isListening
-                                ? 'Listening…'
-                                : 'Type or speak in your note to show it here.',
-                            textDirection: c.language == CaptionLanguage.urdu
-                                ? TextDirection.rtl
-                                : TextDirection.ltr,
-                            style: TextStyle(
-                              fontFamily: c.noteFont.family,
-                              fontFamilyFallback: const [
-                                'NotoNaskhArabic',
-                                'NotoSansDevanagari',
-                                'Inter',
-                              ],
-                              color: ink,
-                              fontWeight: FontWeight.w600,
-                              fontSize: size,
-                              height: 1.45,
-                            ),
-                          ),
+                        IconButton(
+                          color: ink,
+                          tooltip: 'Back to note',
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.arrow_back),
+                        ),
+                        IconButton(
+                          color: ink,
+                          tooltip: 'Smaller text',
+                          onPressed: size <= 24
+                              ? null
+                              : () => setState(
+                                  () => size = (size - 4).clamp(24, 80),
+                                ),
+                          icon: const Icon(Icons.text_decrease),
+                        ),
+                        IconButton(
+                          color: ink,
+                          tooltip: 'Larger text',
+                          onPressed: size >= 80
+                              ? null
+                              : () => setState(
+                                  () => size = (size + 4).clamp(24, 80),
+                                ),
+                          icon: const Icon(Icons.text_increase),
+                        ),
+                        IconButton(
+                          color: ink,
+                          tooltip: 'Invert colors',
+                          onPressed: () => setState(() => dark = !dark),
+                          icon: const Icon(Icons.contrast),
                         ),
                       ],
                     ),
                   ),
-                ),
-                if (c.error != null)
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: Text(
-                      'Return to note for help',
-                      style: TextStyle(color: ink),
+                  Expanded(
+                    child: Scrollbar(
+                      controller: scroll,
+                      child: ListView(
+                        controller: scroll,
+                        padding: const EdgeInsets.all(20),
+                        children: [
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              c.hasDraft
+                                  ? c.transcript
+                                  : c.isListening
+                                  ? 'Listening…'
+                                  : 'Type or speak in your note to show it here.',
+                              textDirection: c.rtl
+                                  ? TextDirection.rtl
+                                  : TextDirection.ltr,
+                              style: TextStyle(
+                                fontFamily: c.noteFont.family,
+                                fontFamilyFallback: const [
+                                  'NotoNaskhArabic',
+                                  'NotoSansDevanagari',
+                                  'Inter',
+                                ],
+                                color: ink,
+                                fontWeight: FontWeight.w600,
+                                fontSize: size,
+                                height: 1.45,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                FilledButton.icon(
-                  onPressed: c.isBusy
-                      ? null
-                      : c.isListening
-                      ? c.stop
-                      : c.start,
-                  icon: Icon(c.isListening ? Icons.pause : Icons.mic),
-                  label: Text(
-                    c.isListening
-                        ? 'Listening · Pause'
-                        : c.isBusy
-                        ? 'Please wait…'
-                        : 'Tap to speak',
+                  if (c.error != null)
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(
+                        'Return to note for help',
+                        style: TextStyle(color: ink),
+                      ),
+                    ),
+                  FilledButton.icon(
+                    onPressed: c.isBusy
+                        ? null
+                        : c.isListening
+                        ? c.stop
+                        : c.start,
+                    icon: Icon(c.isListening ? Icons.pause : Icons.mic),
+                    label: Text(
+                      c.isListening
+                          ? 'Listening · Pause'
+                          : c.isBusy
+                          ? 'Please wait…'
+                          : 'Tap to speak',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-              ],
+                  const SizedBox(height: 12),
+                ],
+              ),
             ),
           ),
         );

@@ -13,6 +13,7 @@ class SavedState {
     this.draftId,
     this.draftSeconds = 0,
     this.noteFont = NoteFont.dmSans,
+    this.speech = const SpeechOptions(),
     this.animationsEnabled = true,
   });
   final List<Conversation> conversations;
@@ -24,6 +25,7 @@ class SavedState {
   final String? draftId;
   final int draftSeconds;
   final NoteFont noteFont;
+  final SpeechOptions speech;
   final bool animationsEnabled;
 }
 

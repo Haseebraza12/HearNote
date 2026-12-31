@@ -10,14 +10,14 @@ typedef struct {
 
 
 // Each handle is confined to one capture worker.
-JNIEXPORT void JNICALL Java_com_example_listencare_TinyDecoder_closeStream(JNIEnv *env, jobject self, jlong handle) {
+JNIEXPORT void JNICALL Java_com_example_hearnote_TinyDecoder_closeStream(JNIEnv *env, jobject self, jlong handle) {
     Stream *s = (Stream *)handle;
     if (s->session) tinyasr_session_free(s->session);
     if (s->model) tinyasr_free(s->model);
     free(s);
 }
 
-JNIEXPORT jlong JNICALL Java_com_example_listencare_TinyDecoder_openStream(JNIEnv *env, jobject self, jlong previous, jstring model, jstring vad, jstring language, jboolean eco, jbyteArray context) {
+JNIEXPORT jlong JNICALL Java_com_example_hearnote_TinyDecoder_openStream(JNIEnv *env, jobject self, jlong previous, jstring model, jstring vad, jstring language, jboolean eco, jbyteArray context) {
     Stream *s = previous ? (Stream*)previous : calloc(1, sizeof(Stream));
     if (!s) return 0;
     const char *path = (*env)->GetStringUTFChars(env, model, NULL);
@@ -41,14 +41,14 @@ JNIEXPORT jlong JNICALL Java_com_example_listencare_TinyDecoder_openStream(JNIEn
     (*env)->ReleaseStringUTFChars(env, vad, voice);
     (*env)->ReleaseStringUTFChars(env, language, lang);
     if (!s->session) {
-        Java_com_example_listencare_TinyDecoder_closeStream(env, self, (jlong)s);
+        Java_com_example_hearnote_TinyDecoder_closeStream(env, self, (jlong)s);
         (*env)->ThrowNew(env, (*env)->FindClass(env, "java/lang/IllegalStateException"), error);
         return 0;
     }
     return (jlong)s;
 }
 
-JNIEXPORT jbyteArray JNICALL Java_com_example_listencare_TinyDecoder_decode(JNIEnv *env, jobject self, jlong handle, jshortArray input, jint n) {
+JNIEXPORT jbyteArray JNICALL Java_com_example_hearnote_TinyDecoder_decode(JNIEnv *env, jobject self, jlong handle, jshortArray input, jint n) {
     Stream *s = (Stream *)handle;
     const char *events;
     if (input) {
@@ -69,7 +69,7 @@ JNIEXPORT jbyteArray JNICALL Java_com_example_listencare_TinyDecoder_decode(JNIE
 }
 
 #include "tinylid.h"
-#define LID(name) Java_com_example_listencare_TinyDecoder_##name
+#define LID(name) Java_com_example_hearnote_TinyDecoder_##name
 JNIEXPORT jlong JNICALL LID(loadDetector)(JNIEnv *e, jobject self, jbyteArray model, jbyteArray vad) {
     jbyte *bytes = (*e)->GetByteArrayElements(e, model, NULL);
     if (!bytes) return 0;
@@ -100,4 +100,26 @@ JNIEXPORT jstring JNICALL LID(detect)(JNIEnv *e, jobject self, jlong m, jshortAr
     (*e)->ReleaseStringUTFChars(e,candidates,langs);
     free(buf);
     return rc == 1 && p >= .45f ? (*e)->NewStringUTF(e,out) : NULL;
+}
+
+extern void *lc_meter_new(const uint8_t *, size_t);
+extern float lc_meter_step(void *, const int16_t *, size_t);
+extern void lc_meter_free(void *);
+#define METER(name) Java_com_example_hearnote_VoiceMeter_##name
+JNIEXPORT jlong JNICALL METER(create)(JNIEnv *e, jobject self, jbyteArray model) {
+    jbyte *bytes = (*e)->GetByteArrayElements(e, model, NULL);
+    if (!bytes) return 0;
+    void *meter = lc_meter_new((uint8_t*)bytes, (*e)->GetArrayLength(e,model));
+    (*e)->ReleaseByteArrayElements(e, model, bytes, JNI_ABORT);
+    return (jlong)meter;
+}
+JNIEXPORT jfloat JNICALL METER(probability)(JNIEnv *e, jobject self, jlong handle, jshortArray input) {
+    jshort *data = (*e)->GetShortArrayElements(e, input, NULL);
+    if (!data) return 0;
+    float p = lc_meter_step((void*)handle, data, (*e)->GetArrayLength(e,input));
+    (*e)->ReleaseShortArrayElements(e, input, data, JNI_ABORT);
+    return p;
+}
+JNIEXPORT void JNICALL METER(release)(JNIEnv *e, jobject self, jlong handle) {
+    lc_meter_free((void*)handle);
 }

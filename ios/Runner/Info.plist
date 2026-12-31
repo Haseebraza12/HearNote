@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>ListenCare uses your microphone to display live captions.</string>
+	<string>HearNote uses your microphone to display live captions.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>ListenCare converts English and Urdu speech into readable captions.</string>
+	<string>HearNote converts English and Urdu speech into readable captions.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>ListenCare</string>
+	<string>HearNote</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -17,7 +17,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>listencare</string>
+	<string>HearNote</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

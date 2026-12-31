@@ -11,6 +11,6 @@ The original app's editable notepad is core functionality. Captions and styling 
 - NOTE-07: Preserve usability at narrow widths, with the keyboard open, large text, and Urdu RTL. Navigation dismisses the keyboard and stale snackbars.
 - MIC-01: Show connecting until the recognizer confirms startup; never show a running listening timer for failed startup.
 - MIC-02: Missing service, permission denial, audio errors, network problems, unsupported languages, busy recognizers, and no speech return to editable idle state with the note preserved. Errors must offer a useful reason, retry, and Android speech-settings access.
-- MIC-03: Check Android speech-service availability before capture. A microphone permission grant cannot supply a missing service. Do not silently change language or bypass offline-only requirements.
+- MIC-03: Check Android speech-service availability for platform modes. Bundled engines operate independently. A microphone permission grant cannot supply a missing service. Do not silently change language or bypass offline-only requirements.
 
 Verification: notepad, controller, adapter, storage, and responsive widget tests; Android debug compilation. Real English/Urdu microphone accuracy and offline behavior require a device with a configured speech provider. The inspected AOSP emulator has no registered RecognitionService, so it cannot validate successful dictation.

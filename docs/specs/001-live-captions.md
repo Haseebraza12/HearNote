@@ -3,7 +3,7 @@
 Status: implemented; physical-device acceptance pending.
 
 ## Purpose
-ListenCare makes nearby speech readable for deaf and hard-of-hearing people.
+HearNote makes nearby speech readable for deaf and hard-of-hearing people.
 The editable English/Urdu notepad is the primary experience. Microphone dictation is an optional input. No account is needed.
 
 ## Required behavior
@@ -13,7 +13,7 @@ The editable English/Urdu notepad is the primary experience. Microphone dictatio
 - CAP-03: Pause preserves captions; resume starts a new hypothesis after the existing text. Repeated phrases across distinct sessions are intentional and preserved.
 - CAP-04: Only one listening/start operation may be active. Final callbacks during stop are accepted. Cleared, saved, superseded, and disposed sessions cannot change the draft.
 - CAP-05: Denied permission, missing speech service, unsupported language, network failure, and no speech leave a recoverable idle screen with the draft preserved.
-- CAP-06: Recognition must explicitly use the selected language. Prefer en-US / ur-PK, then the same language family; never fall back from Urdu to English.
+- CAP-06: Manual recognition must explicitly use the selected language. Only an explicit automatic mode may switch languages between turns. Prefer en-US / ur-PK, then the same language family; never fall back from Urdu to English.
 - CAP-07: Backgrounding stops capture. Disposing releases the microphone and timers. Do not start capture automatically on launch.
 - CAP-08: Device service uses the platform recognizer. Offline only requires a verified local recognizer and on-device processing; unsupported environments must fail without online fallback.
 - CAP-09: Notes are editable while paused, selectable, size-adjustable (18–48), and RTL in Urdu. Controls have accessible labels and 48+ logical-pixel tap targets. Reduced-motion preferences keep the listening glow still.

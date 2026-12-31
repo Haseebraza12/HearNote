@@ -1,6 +1,6 @@
 {
-    "name": "ListenCare",
-    "short_name": "ListenCare",
+    "name": "HearNote",
+    "short_name": "HearNote",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F7F2FF",

@@ -1,4 +1,4 @@
-package com.example.listencare
+package com.example.hearnote
 
 import io.flutter.embedding.android.FlutterActivity
 import android.os.Build
@@ -26,9 +26,9 @@ class MainActivity: FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        tiny = TinyCapture(this, MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "listencare/tinyasr"))
+        tiny = TinyCapture(this, MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hearnote/tinyasr"))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
-            "listencare/speech_capabilities").setMethodCallHandler { call, result ->
+            "hearnote/speech_capabilities").setMethodCallHandler { call, result ->
             if (call.method == "isRecognitionAvailable") {
                 result.success(SpeechRecognizer.isRecognitionAvailable(this) ||
                     (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&

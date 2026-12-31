@@ -1,0 +1,37 @@
+--- a/src/ffi.rs
++++ b/src/ffi.rs
+@@ -621,3 +621,34 @@
+         );
+     }
+ }
++
++// HearNote speech meter. Keep the remainder between 100 ms Android reads.
++pub struct VoiceMeter {
++    vad: crate::Vad,
++    state: crate::VadState,
++    pending: Vec<f32>,
++}
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn lc_meter_new(data: *const u8, len: usize) -> *mut VoiceMeter {
++    let Ok(vad) = crate::Vad::from_onnx(unsafe { bytes(data,len) }.unwrap_or_default()) else {
++        return core::ptr::null_mut();
++    };
++    Box::into_raw(Box::new(VoiceMeter {vad, state: crate::VadState::new(),pending: Vec::with_capacity(2112)}))
++}
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn lc_meter_step(m: *mut VoiceMeter, data: *const i16, len: usize) -> f32 {
++    let m=unsafe { &mut *m };
++    m.pending.extend(unsafe {core::slice::from_raw_parts(data,len)}.iter().map(|x| *x as f32 / 32768.0));
++    let mut peak=0.0f32;
++    let mut chunks=m.pending.chunks_exact(512);
++    for chunk in &mut chunks {
++        peak=peak.max(m.vad.chunk(&mut m.state,chunk));
++    }
++    let consumed=m.pending.len()-chunks.remainder().len();
++    m.pending.drain(..consumed);
++    peak
++}
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn lc_meter_free(m: *mut VoiceMeter) {
++    unsafe { drop(Box::from_raw(m)) }
++}

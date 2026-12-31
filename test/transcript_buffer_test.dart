@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listencare/features/captions/domain/transcript_buffer.dart';
+import 'package:hearnote/features/captions/domain/transcript_buffer.dart';
 
 void main() {
   test('CAP-01 cumulative interim and duplicate final results appear once', () {

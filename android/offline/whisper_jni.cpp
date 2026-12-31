@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-#define LC(name) Java_com_example_listencare_WhisperDecoder_##name
+#define LC(name) Java_com_example_hearnote_WhisperDecoder_##name
 extern "C" JNIEXPORT jlong JNICALL LC(load)(JNIEnv* env, jobject, jstring path) {
     auto p = whisper_context_default_params();
     p.use_gpu = false;

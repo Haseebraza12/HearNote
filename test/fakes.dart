@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'package:listencare/features/captions/domain/speech_engine.dart';
-import 'package:listencare/features/library/domain/local_store.dart';
+import 'package:hearnote/features/captions/domain/speech_engine.dart';
+import 'package:hearnote/features/library/domain/local_store.dart';
 
 class FakeSpeechEngine implements SpeechEngine {
   void Function(String)? status;

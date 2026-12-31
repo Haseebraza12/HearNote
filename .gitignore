@@ -46,3 +46,6 @@ app.*.map.json
 assets/images/build/
 # Local visual verification outputs
 artifacts/
+
+# Kotlin compiler sessions
+/android/.kotlin/

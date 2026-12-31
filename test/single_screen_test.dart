@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listencare/app.dart';
-import 'package:listencare/features/captions/application/caption_controller.dart';
-import 'package:listencare/features/captions/domain/note_preferences.dart';
-import 'package:listencare/widgets/microphone_control.dart';
+import 'package:hearnote/app.dart';
+import 'package:hearnote/features/captions/application/caption_controller.dart';
+import 'package:hearnote/features/captions/domain/note_preferences.dart';
+import 'package:hearnote/widgets/microphone_control.dart';
 import 'fakes.dart';
 
 void main() {
@@ -15,7 +15,7 @@ void main() {
         engine: FakeSpeechEngine(),
         store: MemoryStore(),
       );
-      await tester.pumpWidget(ListenCareApp(controller: c));
+      await tester.pumpWidget(HearNoteApp(controller: c));
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.byTooltip('Settings'), findsOneWidget);
       expect(find.byTooltip('Saved notes'), findsOneWidget);
@@ -33,7 +33,7 @@ void main() {
     (tester) async {
       final store = MemoryStore();
       final c = CaptionController(engine: FakeSpeechEngine(), store: store);
-      await tester.pumpWidget(ListenCareApp(controller: c));
+      await tester.pumpWidget(HearNoteApp(controller: c));
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('note-font-setting')));
@@ -65,8 +65,9 @@ void main() {
   );
 
   testWidgets(
-    'ANIM-01 glow moves while listening and stops when paused or reduced',
+    'ANIM-01 glow moves during speech and stops when paused or reduced',
     (tester) async {
+      final level = ValueNotifier<double>(0);
       Widget control({
         required bool listening,
         bool enabled = true,
@@ -75,6 +76,7 @@ void main() {
         home: MediaQuery(
           data: MediaQueryData(disableAnimations: reduced),
           child: SpeechSurface(
+            level: level,
             listening: listening,
 
             animationsEnabled: enabled,
@@ -94,7 +96,17 @@ void main() {
       await tester.pumpWidget(control(listening: true));
       final first = phase();
       await tester.pump(const Duration(milliseconds: 300));
+      expect(phase(), first);
+      level.value = .8;
+      await tester.pump();
+
+      await tester.pump(const Duration(milliseconds: 300));
       expect(phase(), isNot(first));
+      level.value = 0;
+      final silent = phase();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(phase(), silent);
+      level.value = .8;
       await tester.pumpWidget(control(listening: false));
       final paused = phase();
       await tester.pump(const Duration(milliseconds: 300));
@@ -116,7 +128,7 @@ void main() {
   ) async {
     final engine = FakeSpeechEngine();
     final c = CaptionController(engine: engine, store: MemoryStore());
-    await tester.pumpWidget(ListenCareApp(controller: c));
+    await tester.pumpWidget(HearNoteApp(controller: c));
     await c.start();
     engine.emit('hello');
     engine.status!('notListening');
@@ -170,7 +182,7 @@ void main() {
   ) async {
     final engine = FakeSpeechEngine();
     final c = CaptionController(engine: engine, store: MemoryStore());
-    await tester.pumpWidget(ListenCareApp(controller: c));
+    await tester.pumpWidget(HearNoteApp(controller: c));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.add), findsNothing);
     expect(find.byIcon(Icons.videocam), findsNothing);

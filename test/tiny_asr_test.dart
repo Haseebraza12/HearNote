@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listencare/app.dart';
-import 'package:listencare/features/captions/application/caption_controller.dart';
-import 'package:listencare/features/captions/data/tiny_asr_engine.dart';
-import 'package:listencare/features/captions/domain/speech_engine.dart';
+import 'package:hearnote/app.dart';
+import 'package:hearnote/features/captions/application/caption_controller.dart';
+import 'package:hearnote/features/captions/data/tiny_asr_engine.dart';
+import 'package:hearnote/features/captions/domain/speech_engine.dart';
 import 'fakes.dart';
 
 void main() {
@@ -70,7 +70,7 @@ void main() {
       final engine = FakeSpeechEngine();
       final c = CaptionController(engine: engine, store: MemoryStore());
       c.updateDraft('Hello');
-      await tester.pumpWidget(ListenCareApp(controller: c));
+      await tester.pumpWidget(HearNoteApp(controller: c));
       await tester.tap(find.byTooltip('Speech language'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('اردو'));
@@ -109,7 +109,7 @@ void main() {
         engine: FakeSpeechEngine(),
         store: MemoryStore(),
       );
-      await tester.pumpWidget(ListenCareApp(controller: c));
+      await tester.pumpWidget(HearNoteApp(controller: c));
       await tester.pumpAndSettle();
       final editor = find.byKey(const ValueKey('note-editor'));
       await tester.tap(editor);

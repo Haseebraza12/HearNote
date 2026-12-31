@@ -19,8 +19,9 @@ for file in en-ru-uk.tzf.gz hi-mr-ur.tzf.gz silero_vad.onnx.gz tinylid.bin.gz; d
 done
 cp "$src/LICENSE" "$root/assets/licenses/LICENSE"
 cd "$src"
-patch="$root/android/tinyasr/token-score.patch"
+for patch in "$root/android/tinyasr/"*.patch; do
 if ! git apply --reverse --check "$patch" 2>/dev/null; then git apply "$patch"; fi
+done
 for arch in aarch64 x86_64; do
   abi=$arch
   if [[ $arch == aarch64 ]]; then abi=arm64-v8a; fi

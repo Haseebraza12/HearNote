@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>ListenCare uses your microphone to display live captions.</string>
+	<string>HearNote uses your microphone to display live captions.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>ListenCare converts English and Urdu speech into readable captions.</string>
+	<string>HearNote converts English and Urdu speech into readable captions.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleExecutable</key>

@@ -16,11 +16,18 @@ class CaptionController extends ChangeNotifier {
   }) : _device = engine;
   final SpeechEngine _device;
   final SpeechEngine? tinyEngine;
-  SpeechEngine get _engine =>
-      mode == RecognitionMode.tiny ? tinyEngine! : _device;
+  SpeechEngine get _engine => mode.bundled ? tinyEngine! : _device;
   final LocalStore _store;
   final TranscriptBuffer _buffer = TranscriptBuffer();
   final Stopwatch _clock = Stopwatch();
+  final voiceLevel = ValueNotifier<double>(0);
+  Timer? _voiceTimeout;
+  void _silence() {
+    _voiceTimeout?.cancel();
+    voiceLevel.value = 0;
+    if (_engine case final VoiceActivity meter) meter.onVoice = null;
+  }
+
   Timer? _ticker;
   Timer? _draftTimer;
   Timer? _settlingTimer;
@@ -40,6 +47,32 @@ class CaptionController extends ChangeNotifier {
   CaptureState state = CaptureState.idle;
   CaptionLanguage language = CaptionLanguage.english;
   RecognitionMode mode = RecognitionMode.device;
+  SpeechOptions speech = const SpeechOptions();
+  List<ReviewWord> review = const [];
+  String? detected;
+  bool get rtl {
+    if (mode == RecognitionMode.tiny &&
+        speech.detection != 'manual' &&
+        transcript.isNotEmpty) {
+      final first = RegExp(
+        r'[a-zA-Z\u0400-\u052f\u0600-\u06ff\u0900-\u097f]',
+      ).firstMatch(transcript)?.group(0);
+      if (first != null) return RegExp(r'[\u0600-\u06ff]').hasMatch(first);
+    }
+    return language.rtl;
+  }
+
+  String get languageLabel {
+    if (mode != RecognitionMode.tiny || speech.detection == 'manual') {
+      return language.label;
+    }
+    final selected = CaptionLanguage.values
+        .where((l) => l.code == detected)
+        .firstOrNull;
+    if (isListening && selected != null) return 'Auto · ${selected.label}';
+    return speech.detection == 'pair' ? 'اردو + English' : 'Auto · 6 languages';
+  }
+
   double captionSize = 28;
   NoteFont noteFont = NoteFont.dmSans;
   bool animationsEnabled = true;
@@ -86,8 +119,9 @@ class CaptionController extends ChangeNotifier {
       if (_disposed) return;
       _conversations = List.of(saved.conversations);
       _recentSearches = List.of(saved.recentSearches);
+      speech = saved.speech;
       language = saved.language;
-      mode = saved.mode == RecognitionMode.tiny && tinyEngine == null
+      mode = saved.mode.bundled && tinyEngine == null
           ? RecognitionMode.offline
           : saved.mode;
       captionSize = saved.captionSize;
@@ -150,6 +184,30 @@ class CaptionController extends ChangeNotifier {
       // Some engines enumerate only offline packs. Try the selected locale
       // explicitly rather than rejecting valid network Urdu recognition.
       locale ??= language.preferredLocale;
+      if (mode == RecognitionMode.vosk && language != CaptionLanguage.english) {
+        _fail(
+          'Vosk Small supports English. Choose English or change engines in Settings.',
+        );
+        return;
+      }
+      if (_engine case final OfflineConfigurable local) {
+        local.configure(mode, speech);
+      }
+      detected = null;
+      review = const [];
+      if (_engine case final VoiceActivity meter) {
+        meter.onVoice = (level) {
+          if (_disposed || generation != _generation || !isListening) return;
+          _voiceTimeout?.cancel();
+          voiceLevel.value = level;
+          if (level > 0) {
+            _voiceTimeout = Timer(
+              const Duration(milliseconds: 450),
+              () => voiceLevel.value = 0,
+            );
+          }
+        };
+      }
       _buffer.beginSession();
       await _engine.listen(
         locale: locale,
@@ -158,6 +216,17 @@ class CaptionController extends ChangeNotifier {
           if (_disposed || generation != _generation) return;
           // Interim and final callbacks replace the SAME session hypothesis.
           _buffer.update(result.words);
+          detected = result.detected;
+          if (speech.highlight && result.review.isNotEmpty) {
+            final base = transcript.length - result.words.length;
+            review = [
+              for (final w
+                  in result.review.reversed.take(100).toList().reversed)
+                (start: base + w.start, word: w.word),
+            ];
+          } else {
+            review = const [];
+          }
           _scheduleDraftSave();
           _emit();
         },
@@ -193,6 +262,7 @@ class CaptionController extends ChangeNotifier {
     final wasStarting = state == CaptureState.starting;
     if (wasStarting) ++_generation;
     _settlingTimer?.cancel();
+    _silence();
     state = CaptureState.stopping;
     _emit();
     try {
@@ -243,10 +313,25 @@ class CaptionController extends ChangeNotifier {
     if (message.contains('permission') || message.contains('denied')) {
       return 'Microphone or speech permission was denied. Enable it in your device settings and try again.';
     }
-    if (mode == RecognitionMode.tiny) {
+    if (mode.bundled) {
+      if (message.contains('no_match')) {
+        return 'No speech detected. Move closer and try again.';
+      }
+      if (message.contains('busy')) {
+        return 'Speech models are being updated. Try again after the download finishes.';
+      }
+      if (message.contains('route')) {
+        return 'Selected microphone unavailable. Reconnect it or choose Automatic in Offline speech settings.';
+      }
+      if (message.contains('slow')) {
+        return 'Recognition fell behind. Some audio was missed. Try TinyASR in battery saver mode.';
+      }
+      if (message.contains('pack')) {
+        return 'Install or repair the ${language.label} pack in Settings → Offline speech, or select Whisper Tiny.';
+      }
       return message.contains('audio')
           ? 'Check microphone access and close other recording apps, then retry.'
-          : 'TinyASR could not load the offline model for ${language.label}. Check free space or select a device recognizer in Settings.';
+          : '${mode.label} could not load the offline model for ${language.label}. Check free space or select a device recognizer in Settings.';
     }
     if (mode == RecognitionMode.offline) {
       return 'Offline speech is unavailable for ${language.label} on this device. Install an offline language pack or choose Device service in Settings. No online fallback was used.';
@@ -258,7 +343,7 @@ class CaptionController extends ChangeNotifier {
       return 'No speech was detected. Your note is safe. Check microphone input, then tap the microphone to try again.';
     }
     if (message.contains('audio')) {
-      return 'The speech service could not access audio. Check microphone access for ListenCare and the Google app. On an emulator, enable host microphone input. You can keep typing.';
+      return 'The speech service could not access audio. Check microphone access for HearNote and the Google app. On an emulator, enable host microphone input. You can keep typing.';
     }
     if (message.contains('busy') || message.contains('client')) {
       return 'The speech service is busy. Wait a moment and retry. Your typed note and captions are preserved.';
@@ -276,6 +361,8 @@ class CaptionController extends ChangeNotifier {
   }
 
   void _finish() {
+    if (_disposed) return;
+    _silence();
     _settlingTimer?.cancel();
     _clock.stop();
     _ticker?.cancel();
@@ -289,7 +376,36 @@ class CaptionController extends ChangeNotifier {
   void updateDraft(String text) {
     if (_disposed || state != CaptureState.idle || _saving) return;
     ++_generation;
+    review = const [];
     _buffer.replace(text);
+    _scheduleDraftSave();
+    _emit();
+  }
+
+  void correct(ReviewWord item, String replacement) {
+    if (state != CaptureState.idle ||
+        isBusy ||
+        !review.contains(item) ||
+        !transcript.startsWith(item.word, item.start)) {
+      return;
+    }
+    final diff = replacement.length - item.word.length;
+    final previous = review;
+    _buffer.replace(
+      transcript.replaceRange(
+        item.start,
+        item.start + item.word.length,
+        replacement,
+      ),
+    );
+    review = [
+      for (final w in previous)
+        if (w != item)
+          (
+            start: w.start > item.start ? w.start + diff : w.start,
+            word: w.word,
+          ),
+    ];
     _scheduleDraftSave();
     _emit();
   }
@@ -297,9 +413,12 @@ class CaptionController extends ChangeNotifier {
   void _scheduleDraftSave() {
     draftSaveFailed = false;
     _draftRevision++;
+    if (isListening && (_draftTimer?.isActive ?? false)) return;
     _draftTimer?.cancel();
     _draftTimer = Timer(
-      const Duration(milliseconds: 400),
+      isListening
+          ? const Duration(seconds: 4)
+          : const Duration(milliseconds: 400),
       () => unawaited(flushDraft()),
     );
   }
@@ -319,6 +438,7 @@ class CaptionController extends ChangeNotifier {
     if (_disposed || state != CaptureState.idle || _saving) return false;
     ++_generation;
     _editingId = note.id;
+    review = const [];
     _buffer.replace(note.text);
     language = note.language;
     _clock.reset();
@@ -335,6 +455,7 @@ class CaptionController extends ChangeNotifier {
     _clock.stop();
     _ticker?.cancel();
     _ticker = null;
+    _silence();
     state = CaptureState.stopping;
     _emit();
     try {
@@ -343,6 +464,7 @@ class CaptionController extends ChangeNotifier {
       /* Already idle. */
     }
     if (_disposed) return;
+    review = const [];
     _buffer.clear();
     _clock.reset();
     _savedSeconds = 0;
@@ -379,6 +501,7 @@ class CaptionController extends ChangeNotifier {
       if (keepOpen) {
         _editingId = item.id;
       } else {
+        review = const [];
         _buffer.clear();
         _clock.reset();
         _savedSeconds = 0;
@@ -411,16 +534,28 @@ class CaptionController extends ChangeNotifier {
   Future<bool> updateSettings({
     CaptionLanguage? language,
     RecognitionMode? mode,
+    SpeechOptions? speech,
     double? captionSize,
     NoteFont? noteFont,
     bool? animationsEnabled,
   }) async {
     if (isBusy || state != CaptureState.idle) return false;
-    if (mode == RecognitionMode.tiny && tinyEngine == null) return false;
+    if (mode?.bundled == true && tinyEngine == null) return false;
+    if (language != null &&
+        language != CaptionLanguage.english &&
+        (mode ?? this.mode) == RecognitionMode.vosk) {
+      mode = RecognitionMode.tiny;
+    }
+    if (language != null &&
+        speech == null &&
+        (mode ?? this.mode) == RecognitionMode.tiny) {
+      speech = this.speech.withValue('detection', 'manual');
+    }
     _saving = true;
     final saved = await _persist(
       language: language,
       mode: mode,
+      speech: speech,
       captionSize: captionSize,
       noteFont: noteFont,
       animationsEnabled: animationsEnabled,
@@ -429,6 +564,8 @@ class CaptionController extends ChangeNotifier {
       this.language = language ?? this.language;
       if (mode != null && mode != this.mode) _initialized = false;
       this.mode = mode ?? this.mode;
+      this.speech = speech ?? this.speech;
+      if (!this.speech.highlight) review = const [];
       this.captionSize = captionSize ?? this.captionSize;
       this.noteFont = noteFont ?? this.noteFont;
       this.animationsEnabled = animationsEnabled ?? this.animationsEnabled;
@@ -465,6 +602,7 @@ class CaptionController extends ChangeNotifier {
     List<String>? searches,
     CaptionLanguage? language,
     RecognitionMode? mode,
+    SpeechOptions? speech,
     double? captionSize,
     NoteFont? noteFont,
     bool? animationsEnabled,
@@ -484,6 +622,7 @@ class CaptionController extends ChangeNotifier {
       recentSearches: searches ?? List.of(_recentSearches),
       language: language ?? this.language,
       mode: mode ?? this.mode,
+      speech: speech ?? this.speech,
       captionSize: captionSize ?? this.captionSize,
       noteFont: noteFont ?? this.noteFont,
       animationsEnabled: animationsEnabled ?? this.animationsEnabled,
@@ -524,6 +663,8 @@ class CaptionController extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     unawaited(flushDraft());
+    _silence();
+    voiceLevel.dispose();
     _disposed = true;
     ++_generation;
     _ticker?.cancel();

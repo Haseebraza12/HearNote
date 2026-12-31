@@ -1,82 +1,109 @@
-# ListenCare
+<p align="center">
+  <img src="assets/brand/hearnote.png" alt="Two speech bubbles containing a sound wave and text" width="108">
+</p>
 
-A Flutter notepad for face-to-face conversations. Tap the field to type, the microphone to dictate, or the voice icon to start live reading. Tap X to stop listening and keep the words. Pause to edit or switch languages without clearing your message. The two-bubble mark represents speech becoming readable text. Reading view supports live text, enlargement and color inversion. The home screen, history, language chooser and settings use DM Sans, script fallbacks and soft gradients.
+<h1 align="center">HearNote</h1>
 
-## Android speech
+<p align="center">Type or speak in one note. Show it in large, easy-to-read text.</p>
 
-New Android installs default to offline [Telegram TinyASR](https://huggingface.co/TelegramMessenger/TinyASR). English, Urdu, Hindi, Marathi, Russian and Ukrainian are selectable. Each session recognizes one language. The note's last selected language determines its editing direction and saved language filter. Speech recognition can make mistakes.
+<p align="center">
+  <a href="https://github.com/Haseebraza12/HearNote/actions/workflows/flutter.yml"><img src="https://github.com/Haseebraza12/HearNote/actions/workflows/flutter.yml/badge.svg" alt="Flutter checks"></a>
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#offline-speech-on-android">Offline speech</a> ·
+  <a href="docs/speech-checks.md">Test results</a>
+</p>
 
-The Android app bundles the two compressed INT4 packs and Silero VAD from [upstream revision c2e03f26](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84). Android packages their uncompressed contents under assets/tinyasr. First use streams each required model to cache. Allow around 84 MB for cached models when both packs are used. A background worker converts 16 kHz mono PCM to float and feeds the streaming C API through JNI. Partial and committed words form one session snapshot. Stop flushes final events. No microphone audio is written to storage.
+HearNote helps deaf and hard-of-hearing people follow face-to-face conversations. Speak a sentence, pause to correct a name or type a reply, then turn the screen toward the person reading. Everything stays in the same note.
 
-Prebuilt native libraries target Android ARM64 and x86-64 emulators. To refresh them on Linux, install the Android NDK 28.2.13676358 and a Rust toolchain with aarch64-linux-android and x86_64-linux-android targets. Run `tool/build_tinyasr.sh`. It verifies model blobs against the pinned revision. TinyASR uses Apache 2.0 and Silero VAD uses MIT. See assets/licenses.
+<p align="center">
+  <img src="docs/screenshots/home.png" width="30%" alt="HearNote home with typing and microphone controls">
+  <img src="docs/screenshots/speaking.png" width="30%" alt="Urdu dictation in a note with a blue glow under the text">
+  <img src="docs/screenshots/contrast.png" width="30%" alt="Large Urdu text on a black background in Reading view">
+</p>
 
-The device recognizer remains available on supported platforms. TinyASR is Android-specific. See [Palm Store preparation and data handling](docs/palm-store.md).
+*Screenshots use sample notes and simulated speech activity.*
 
-## Run and verify
+## Using HearNote
 
-Validated with Flutter 3.47.7 / Dart 3.13.5; the resolved dependencies require Flutter 3.44+ / Dart 3.12+. Use JDK 17 for Android. Android requires API 24+; the optional Android system offline recognizer requires Android 12/API 31+ with an available on-device recognizer and the selected language pack. iOS/macOS require their normal Flutter/Xcode toolchains.
+1. **Type or dictate.** Tap the note to type or the microphone to speak. The listening label stays visible during silence. A blue glow follows detected speech.
+2. **Change languages.** Tap the language above the note. For an Urdu and English conversation, choose **Urdu + English** and pause for about two seconds between languages.
+3. **Check the words.** Tap **X** to stop and keep the text. Tap **Review** to check highlighted words. You can always edit the note yourself.
+4. **Show the note.** Open **Reading view** to enlarge text or invert colors. The voice shortcut starts listening directly in this view.
+5. **Save a conversation.** Use the note menu to save. Open **Saved notes** to search, reopen or delete a conversation. The current draft also saves automatically.
+
+Settings include font previews, adjustable text size and a microphone animation switch. HearNote respects the system reduced-motion preference. Urdu and Arabic support right-to-left reading.
+
+## Offline speech on Android
+
+All three recognizers are included in the Android APK. Only the selected engine loads at a time. Choose one under **Settings → Dictation**.
+
+| Engine | Languages included | When words appear |
+| --- | --- | --- |
+| [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) INT4, default | English, Urdu, Hindi, Marathi, Russian and Ukrainian | Live, with revisions as you speak |
+| [Whisper Tiny](https://huggingface.co/ggerganov/whisper.cpp) Q5_1 | The same six plus Arabic, Spanish, Italian and Portuguese | After a pause or up to ten seconds of speech |
+| [Vosk Small](https://alphacephei.com/vosk/models) US 0.15 | English | Live, with word-level confidence estimates |
+
+TinyASR can detect a language for each spoken turn. It can miss short phrases and switches within a sentence. For a conversation in one language, select it directly. Optional Arabic and Spanish/Italian/Portuguese packs are available for TinyASR.
+
+Under **Settings → Offline speech**, choose a microphone, adjust gain, enable supported noise suppression, set a silence timeout or turn on battery saver. Enter names and common words to guide TinyASR and Whisper. Optional suggestions use the vocabulary you enter. You decide which edits to accept.
+
+**Accuracy varies.** Check names, numbers and important details even when nothing is highlighted. Early synthetic tests produced Urdu errors, incomplete Hindi and Marathi text, and no words on the Russian and Ukrainian samples. See [speech checks and limitations](docs/speech-checks.md) for results and physical-device tests still needed.
+
+## Privacy and storage
+
+- Typing works without microphone permission. The built-in Android engines process audio locally. HearNote does not save recordings.
+- **Device service** is optional. Its provider may process speech online. **Offline only** requires a compatible system recognizer and installed language pack.
+- Notes, searches, drafts, vocabulary and settings live in app storage. Android backup is disabled. Copy important notes before clearing app storage, uninstalling or changing the application ID.
+- The ARM64 APK is about 175 MB. Using all engines can add about 191 MB of cached models. HearNote verifies model files with SHA-256 and restores damaged built-in files from the APK. Clearing the model cache leaves notes intact.
+- Optional packs download from [the pinned TinyASR model directory](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models) on request. GitHub receives the file request and network metadata. No audio or notes accompany the request.
+
+## Getting started
+
+Use Flutter 3.44 or later with Dart 3.12 or later. Android builds also require JDK 17 and the Android SDK. The primary target is Android 7.0 or later on ARM64. Debug builds also support x86-64 emulators.
 
 ```sh
+git clone https://github.com/Haseebraza12/HearNote.git
+cd HearNote
 flutter pub get
+flutter devices
 flutter run
+```
+
+The repository includes Android native libraries and model assets. A normal Flutter build does not require Rust or a manual model download. Other platforms use available system speech services. Browser dictation requires a supported browser and a secure context.
+
+### Build an Android preview
+
+```sh
+ORG_GRADLE_PROJECT_hearNotePreview=true flutter build apk --release --target-platform android-arm64
+```
+
+This produces a development-signed preview at `build/app/outputs/flutter-apk/app-release.apk` with ID `app.hearnote.notes.preview`. The store package uses `app.hearnote.notes`. See [Android signing and Palm Store preparation](docs/palm-store.md) before distributing a build.
+
+### Verify changes
+
+```sh
+dart format --output=none --set-exit-if-changed lib test tool
 flutter analyze
 flutter test
 flutter build web --release
-flutter build apk --debug --target-platform android-arm64
+flutter test --dart-define=CAPTURE_PREVIEWS=true test/widget_test.dart
 ```
 
-For browser speech, use HTTPS or localhost and a supported browser. Linux can display the UI but does not provide the speech engine. Windows speech support is supplied by the upstream package and requires device verification.
+The last command renders previews under `artifacts/previews/`. For native recognition tests, benchmarks and hardware checks, follow [the speech test guide](docs/speech-checks.md).
 
-Render review previews at 320, 390, 768, and 1504 logical-pixel widths:
+### Rebuild the native engines
+
+On Linux, install Android NDK 28.2.13676358, CMake, Ninja and Rust with the Android targets. Run these commands from the project root.
 
 ```sh
-flutter test --dart-define=CAPTURE_PREVIEWS=true
+rustup target add aarch64-linux-android x86_64-linux-android
+tool/build_tinyasr.sh
+tool/build_whisper.sh
+tool/build_vosk.sh
 ```
 
-Previews are written to `artifacts/previews/` (ignored by Git). To regenerate the brand PNG and native icons:
+The scripts pin upstream versions. TinyASR patches expose token scores and Silero speech activity. The [Whisper model](https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny-q5_1.bin) runs through [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Third-party notices are in [assets/licenses](assets/licenses) and **Settings → Open-source licenses**.
 
-```sh
-flutter test tool/generate_brand.dart
-dart run flutter_launcher_icons
-```
+## Contributing
 
-The icon generator currently changes `ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS` in the iOS project incorrectly; retain `YES` for that boolean Xcode setting after regeneration.
-
-## Speech modes
-
-**Device service** uses `speech_to_text` 7.5 and the OS/browser recognizer. It avoids downloading bundled inference models. The provider may process audio online, and Urdu availability varies by device.
-
-**Offline only (system service)** requests local recognition and refuses to start if the platform cannot enforce it. Android has an additional native capability check to prevent the package's default-recognizer fallback. Apple platforms use the package's required-on-device recognition. Browser offline mode is disabled. A setting does not install an Urdu model: an unsupported/missing language pack produces an explanation instead of silently switching to English or online processing.
-
-The OS can end listening after silence or a session limit. Your note is preserved and the microphone can be tapped to continue; this is not an always-on recognizer. Audio is not recorded or saved by ListenCare. Drafts and saved text use device-local app storage, not a server or backup service.
-
-## Android microphone setup
-
-Only platform-service dictation needs an installed and enabled Android `RecognitionService`. A plain AOSP emulator can have microphone permission but no speech provider. The app now checks for this before capture and explains the problem rather than showing a running timer.
-
-Use a Google Play emulator image with an enabled speech provider, or a physical phone with speech recognition configured. Check microphone permission for both ListenCare and the provider (for example, the Google app), allow host microphone input in emulator Extended Controls, and verify recognition in the provider itself. Device-service mode may also need internet. These requirements come from the [speech plugin's Android troubleshooting guide](https://github.com/csdcorp/speech_to_text/blob/main/speech_to_text/README.md#not-working-on-an-android-emulator).
-
-After native Android changes, stop the current Flutter run and launch again; hot reload does not replace the platform channel code.
-
-## Architecture and specification workflow
-
-```text
-lib/
-  app.dart, main.dart           composition and dependency injection
-  screens/                     single notepad shell, notes library, settings sheet
-  features/
-    captions/
-      domain/                  speech contract and pure transcript buffer
-      application/             capture lifecycle and application actions
-      data/                    platform speech adapter
-      presentation/            live-caption panel
-    library/
-      domain/                  conversation, local-store contract, saved state
-      data/                    versioned preferences adapter
-      presentation/            activity, search, conversation tiles
-  theme/, widgets/             visual tokens and reusable vector/UI components
-```
-
-Presentation talks to `CaptionController`; speech/storage implementations are injected through interfaces. There is one recognizer, no speech plugin inside screen state, and no permanently closed static stream.
-
-The Android TinyCapture worker and android/tinyasr/bridge.c are separate from the platform speech adapter. The older architecture decisions and verification report describe the pre-3.0 implementation. Legacy files under assets/images/build and the old Vosk archives are excluded from the app.
+Include the device, Android version, language, engine and steps to reproduce a problem. Use fictional names and sample notes in screenshots. Keep private conversations and recordings out of public issues.

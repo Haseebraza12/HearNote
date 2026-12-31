@@ -204,8 +204,7 @@ class _SavedNotesScreenState extends State<SavedNotesScreen> {
                               ),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              textDirection:
-                                  note.language == CaptionLanguage.urdu
+                              textDirection: note.language.rtl
                                   ? TextDirection.rtl
                                   : TextDirection.ltr,
                             ),

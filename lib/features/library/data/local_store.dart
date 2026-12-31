@@ -9,11 +9,13 @@ import '../../captions/domain/note_preferences.dart';
 class PreferencesStore implements LocalStore {
   PreferencesStore({this.defaultMode = RecognitionMode.device});
   final RecognitionMode defaultMode;
-  static const key = 'listencare.state.v2';
+  static const _legacyKey = 'listencare.state.v2';
+  static const key = 'hearnote.state.v2';
   @override
   Future<SavedState> read() async {
     final preferences = await SharedPreferences.getInstance();
-    final raw = preferences.getString(key);
+    // Existing installs can still read their original drafts and saved notes.
+    final raw = preferences.getString(key) ?? preferences.getString(_legacyKey);
     if (raw == null) return SavedState(mode: defaultMode);
     final json = jsonDecode(raw) as Map<String, dynamic>;
     if (json['schemaVersion'] != 2) {
@@ -33,6 +35,9 @@ class PreferencesStore implements LocalStore {
       noteFont: NoteFont.values.firstWhere(
         (font) => font.name == json['noteFont'],
         orElse: () => NoteFont.inter,
+      ),
+      speech: SpeechOptions(
+        json['speech'] as Map<String, dynamic>? ?? const {},
       ),
       animationsEnabled: json['animationsEnabled'] as bool? ?? true,
     );
@@ -56,9 +61,13 @@ class PreferencesStore implements LocalStore {
         'draftId': state.draftId,
         'draftSeconds': state.draftSeconds,
         'noteFont': state.noteFont.name,
+        'speech': state.speech.values,
         'animationsEnabled': state.animationsEnabled,
       }),
     );
     if (!saved) throw StateError('The device could not save your changes.');
+    if (preferences.containsKey(_legacyKey)) {
+      await preferences.remove(_legacyKey);
+    }
   }
 }

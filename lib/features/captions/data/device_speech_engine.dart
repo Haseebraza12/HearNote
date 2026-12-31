@@ -4,11 +4,14 @@ import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../domain/speech_engine.dart';
 
-class DeviceSpeechEngine implements SpeechEngine, SpeechSettings {
+class DeviceSpeechEngine
+    implements SpeechEngine, SpeechSettings, VoiceActivity {
+  @override
+  void Function(double)? onVoice;
   DeviceSpeechEngine({SpeechToText? speech})
     : _speech = speech ?? SpeechToText();
   final SpeechToText _speech;
-  static const _capabilities = MethodChannel('listencare/speech_capabilities');
+  static const _capabilities = MethodChannel('hearnote/speech_capabilities');
   Completer<void>? _pendingStop;
   Completer<bool>? _pendingStart;
   Future<void>? _cleanup;
@@ -118,6 +121,16 @@ class DeviceSpeechEngine implements SpeechEngine, SpeechSettings {
     _lastFailure = null;
     try {
       await _speech.listen(
+        onSoundLevelChange: (level) {
+          if (_sessionActive && session == _session && level.isFinite) {
+            final scaled =
+                defaultTargetPlatform == TargetPlatform.iOS ||
+                    defaultTargetPlatform == TargetPlatform.macOS
+                ? (level + 45) / 30
+                : (level - 2) / 8;
+            onVoice?.call(scaled < .1 ? 0 : .55 + .45 * scaled.clamp(0, 1));
+          }
+        },
         onResult: (result) {
           if (session == _session && (_sessionActive || _pendingStop != null)) {
             onResult(

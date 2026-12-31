@@ -1,4 +1,4 @@
-package com.example.listencare
+package com.example.hearnote
 
 import org.json.JSONArray
 import org.json.JSONObject
@@ -37,6 +37,9 @@ class TinyDecoder(
     private var pack = ""
     private var frames = 0
     private var active = false
+    private var language = ""
+    private var trailingQuiet = 0
+    private var heard = false
     private val pending = ArrayDeque<ShortArray>()
 
     init {
@@ -65,7 +68,8 @@ class TinyDecoder(
         check(stream != 0L)
         pack = name
         active = true
-        emit("""[{"type":"language","code":"$lang"}]""")
+        if (language != lang) emit("""[{"type":"language","code":"$lang"}]""")
+        language = lang
     }
 
     private fun select() {
@@ -76,7 +80,7 @@ class TinyDecoder(
             n += frame.size
         }
         val chosen = detect(detector,audio,n,candidates)
-        open(chosen ?: fallback.takeIf { it in candidates.split(',') } ?: "ur")
+        open(chosen ?: fallback.takeIf { it in candidates.split(',') } ?: if (candidates == "ur,en") "ur" else "en")
         while (pending.isNotEmpty()) feed(pending.removeFirst())
     }
 
@@ -86,6 +90,8 @@ class TinyDecoder(
     }
 
     override fun push(frame: ShortArray, quiet: Int) {
+        trailingQuiet = quiet
+        if (quiet == 0) heard = true
         if (!active && detector == 0L) open(fallback)
         if (active) feed(frame)
         else {
@@ -100,8 +106,15 @@ class TinyDecoder(
     }
 
     override fun finish() {
-        if (!active && pending.isNotEmpty()) select()
+        if (!active && heard && pending.isNotEmpty()) select()
+        // Let Silero settle before finalizing Urdu. This adds no capture delay.
+        if (active && language == "ur" && heard && trailingQuiet < 18) {
+            val silence = ShortArray(1600)
+            repeat(18-trailingQuiet) { feed(silence) }
+        }
         if (active) decode(stream,null,0)?.let { emit(it.decodeToString()) }
+        if (heard && trailingQuiet >= 12) emit("""[{"type":"boundary"}]""")
+        heard = false
         active = false
         frames = 0
     }
@@ -113,7 +126,7 @@ class TinyDecoder(
 }
 
 private fun commit(words: JSONArray) =
-    JSONArray().put(JSONObject().put("type","commit").put("words",words)).toString()
+    JSONArray().put(JSONObject().put("type","commit").put("break",true).put("words",words)).toString()
 
 class WhisperDecoder(models: SpeechModels, private val lang: String, private val eco: Boolean,
                      private val hint: ByteArray, private val emit: (String) -> Unit) : Decoder {

@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listencare/app.dart';
-import 'package:listencare/features/captions/application/caption_controller.dart';
-import 'package:listencare/features/captions/domain/speech_engine.dart';
+import 'package:hearnote/app.dart';
+import 'package:hearnote/features/captions/application/caption_controller.dart';
+import 'package:hearnote/features/captions/domain/speech_engine.dart';
 import 'fakes.dart';
 
 void main() {
@@ -143,7 +143,7 @@ void main() {
     'MIC-04 permission dialog does not cancel startup; background does',
     (tester) async {
       engine.initialization = Completer<bool>();
-      await tester.pumpWidget(ListenCareApp(controller: c));
+      await tester.pumpWidget(HearNoteApp(controller: c));
       final start = c.start();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();
@@ -165,7 +165,7 @@ void main() {
   testWidgets('NOTE-06 type, save, reopen, edit, and save in the UI', (
     tester,
   ) async {
-    await tester.pumpWidget(ListenCareApp(controller: c));
+    await tester.pumpWidget(HearNoteApp(controller: c));
     final editor = find.byKey(const ValueKey('note-editor'));
     await tester.enterText(editor, 'My typed note');
     await tester.pump();
@@ -204,7 +204,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetViewInsets);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpWidget(ListenCareApp(controller: c));
+    await tester.pumpWidget(HearNoteApp(controller: c));
     await tester.enterText(
       find.byKey(const ValueKey('note-editor')),
       'A note with the keyboard open',
@@ -218,7 +218,7 @@ void main() {
   testWidgets('NOTE-08 clear icon protects and clears an unsaved note', (
     tester,
   ) async {
-    await tester.pumpWidget(ListenCareApp(controller: c));
+    await tester.pumpWidget(HearNoteApp(controller: c));
     expect(find.byTooltip('Clear notepad'), findsNothing);
     await tester.enterText(
       find.byKey(const ValueKey('note-editor')),

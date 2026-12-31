@@ -4,7 +4,7 @@
  /// space before it (Khmer: a word is cut into syllables, Chinese into characters, each with its own times).
  #[derive(Clone, Debug, PartialEq)]
  pub struct Word {
-+    // ListenCare: last-token probability, not calibrated word accuracy.
++    // HearNote: last-token probability, not calibrated word accuracy.
 +    pub score: f32,
      pub text: String,
      pub start: f32,

@@ -6,7 +6,7 @@ class BrandMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     image: true,
-    label: 'ListenCare',
+    label: 'HearNote',
     child: CustomPaint(
       size: Size(size, size * 102 / 132),
       painter: VoiceNote(),

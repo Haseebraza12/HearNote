@@ -1,17 +1,22 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 
-/// The moving light indicates confirmed capture, not microphone volume.
+/// The meter is independent of transcription latency and microphone state.
 class SpeechSurface extends StatefulWidget {
   const SpeechSurface({
     super.key,
     required this.listening,
     required this.animationsEnabled,
     required this.child,
+    this.level,
+    this.reader = false,
+    this.dark = false,
   });
   final bool listening;
   final bool animationsEnabled;
   final Widget child;
+  final ValueNotifier<double>? level;
+  final bool reader, dark;
   @override
   State<SpeechSurface> createState() => _SpeechSurfaceState();
 }
@@ -29,6 +34,12 @@ class _SpeechSurfaceState extends State<SpeechSurface>
   );
 
   @override
+  void initState() {
+    super.initState();
+    widget.level?.addListener(_sync);
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _sync();
@@ -37,27 +48,37 @@ class _SpeechSurfaceState extends State<SpeechSurface>
   @override
   void didUpdateWidget(SpeechSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.listening != oldWidget.listening ||
-        widget.animationsEnabled != oldWidget.animationsEnabled) {
-      _sync();
+    if (oldWidget.level != widget.level) {
+      oldWidget.level?.removeListener(_sync);
+      widget.level?.addListener(_sync);
     }
+    _sync();
   }
 
   void _sync() {
-    if (!widget.animationsEnabled || MediaQuery.disableAnimationsOf(context)) {
+    final level = widget.listening && widget.animationsEnabled
+        ? widget.level?.value ?? 0.0
+        : 0.0;
+    if (MediaQuery.disableAnimationsOf(context) || !widget.animationsEnabled) {
       _phase.stop();
-      _strength.value = widget.listening ? 1 : 0;
-    } else if (widget.listening) {
-      _strength.forward();
+      _strength.value = level > 0 ? .78 : 0;
+      return;
+    }
+    if (level > 0) {
       if (!_phase.isAnimating) _phase.repeat();
     } else {
       _phase.stop();
-      _strength.reverse();
     }
+    _strength.animateTo(
+      level,
+      curve: Curves.easeOut,
+      duration: Duration(milliseconds: level > 0 ? 125 : 230),
+    );
   }
 
   @override
   void dispose() {
+    widget.level?.removeListener(_sync);
     _phase.dispose();
     _strength.dispose();
     super.dispose();
@@ -67,29 +88,28 @@ class _SpeechSurfaceState extends State<SpeechSurface>
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      const DecoratedBox(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.all(Radius.circular(41)),
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x26365583),
-              blurRadius: 16,
-              offset: Offset(0, 4),
-            ),
-          ],
+      if (!widget.reader)
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.all(Radius.circular(41)),
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x26365583),
+                blurRadius: 16,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
         ),
-      ),
-      Align(
-        alignment: Alignment.bottomCenter,
-        child: RepaintBoundary(
-          child: SizedBox(
-            height: 82,
-            width: double.infinity,
-            child: CustomPaint(
-              key: const ValueKey('listening-glow'),
-              painter: ListeningGlow(_phase, _strength),
-            ),
+      RepaintBoundary(
+        child: CustomPaint(
+          key: ValueKey(widget.reader ? 'reader-glow' : 'listening-glow'),
+          painter: ListeningGlow(
+            _phase,
+            _strength,
+            reader: widget.reader,
+            dark: widget.dark,
           ),
         ),
       ),
@@ -99,71 +119,90 @@ class _SpeechSurfaceState extends State<SpeechSurface>
 }
 
 class ListeningGlow extends CustomPainter {
-  ListeningGlow(this.phase, this.strength)
-    : super(repaint: Listenable.merge([phase, strength]));
+  ListeningGlow(
+    this.phase,
+    this.strength, {
+    this.reader = false,
+    this.dark = false,
+  }) : super(repaint: Listenable.merge([phase, strength]));
   final Animation<double> phase;
   final Animation<double> strength;
+  final bool reader, dark;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final k = Curves.easeInOut.transform(strength.value);
-    if (k == 0) return;
-    final rect = Offset.zero & size;
-    final radius = Radius.circular(size.height / 2);
-    final shape = RRect.fromRectAndRadius(rect, radius);
+    final k = strength.value;
+    if (k == 0 || size.isEmpty) return;
+    final bounds = Offset.zero & size;
+    final shape = RRect.fromRectAndRadius(
+      bounds,
+      Radius.circular(reader ? 0 : 41),
+    );
+    final height = min(size.height, max(82.0, size.height * .52));
+    final band = Rect.fromLTWH(0, size.height - height, size.width, height);
+    final angle = phase.value * 2 * pi;
     final brush = Paint();
     canvas.save();
-    canvas.drawRRect(
-      shape,
-      brush
-        ..color = const Color(0xff3785ff).withValues(alpha: .45 * k)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 17),
-    );
-    canvas.restore();
-    canvas.save();
     canvas.clipRRect(shape);
-    brush.maskFilter = null;
+    final base = dark ? const Color(0xff16449c) : const Color(0xff599fff);
     brush.shader = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [
-        const Color(0x00ffffff),
-        const Color(0xffb8d3ff).withValues(alpha: k * .7),
-        const Color(0xff4087ff).withValues(alpha: k * .9),
-        const Color(0xff53caff).withValues(alpha: k * .86),
+        for (final alpha in [0.0, .09, .22, .45, .66])
+          base.withValues(alpha: alpha * k),
       ],
-      stops: const [.22, .62, .86, 1],
-    ).createShader(rect);
-    canvas.drawRect(rect, brush);
-    brush.shader = null;
-    const colors = [
-      Color(0xff443df5),
-      Color(0xff1d6bff),
-      Color(0xff49e0ff),
-      Color(0xff3065ff),
-      Color(0xff6ce6ff),
-    ];
-    final angle = phase.value * 2 * pi;
-    for (int i = 0; i < colors.length; i++) {
-      final x = size.width * (.5 + .5 * sin(angle + i * 1.3));
-      final y = size.height - 4 + 9 * sin(i * 2.3 + angle * 2);
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(x, y),
-          width: size.width * .36,
-          height: 30,
-        ),
-        brush
-          ..color = colors[i].withValues(alpha: .72 * k)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 11),
+      stops: const [0, .32, .65, .88, 1],
+    ).createShader(band);
+    canvas.drawRect(band, brush);
+    // Translucent washes leave the upper reading area undisturbed.
+    for (var i = 0; i < 3; i++) {
+      final theta = angle + 2 * pi * i / 3;
+      final color = dark
+          ? const [Color(0xff006a91), Color(0xff41349c), Color(0xff1951b3)][i]
+          : const [Color(0xff38d9ff), Color(0xff8274ff), Color(0xff3182ff)][i];
+      final center = Offset(
+        size.width * (.5 + .47 * sin(theta)),
+        size.height - height * (.1 + .09 * cos(theta)),
       );
+      final region = Rect.fromCenter(
+        center: center,
+        width: size.width * 1.45,
+        height: height * 1.55,
+      );
+      canvas.save();
+      canvas.translate(region.left, region.top);
+      canvas.scale(region.width, region.height);
+      const unit = Rect.fromLTWH(0, 0, 1, 1);
+      brush.shader = RadialGradient(
+        colors: [
+          color.withValues(alpha: k * .43),
+          color.withValues(alpha: 0),
+        ],
+      ).createShader(unit);
+      canvas.drawRect(unit, brush);
+      canvas.restore();
     }
+    // Keep the more saturated moving edge below the transcript.
+    final edge = Rect.fromLTWH(0, size.height - 54, size.width, 54);
+    brush.shader = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        base.withValues(alpha: 0),
+        base.withValues(alpha: .38 * k),
+      ],
+    ).createShader(edge);
+    canvas.drawRect(edge, brush);
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(ListeningGlow old) =>
-      phase != old.phase || strength != old.strength;
+      phase != old.phase ||
+      strength != old.strength ||
+      dark != old.dark ||
+      reader != old.reader;
 }
 
 class MicrophoneControl extends StatelessWidget {

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listencare/features/captions/application/caption_controller.dart';
-import 'package:listencare/features/captions/domain/speech_engine.dart';
+import 'package:hearnote/features/captions/application/caption_controller.dart';
+import 'package:hearnote/features/captions/domain/speech_engine.dart';
 import 'fakes.dart';
 
 void main() {

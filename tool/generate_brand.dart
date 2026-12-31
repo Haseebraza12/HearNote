@@ -5,10 +5,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listencare/widgets/brand_mark.dart';
+import 'package:hearnote/widgets/brand_mark.dart';
 
 void main() {
-  testWidgets('Render canonical ListenCare brand mark', (tester) async {
+  testWidgets('Render canonical HearNote brand mark', (tester) async {
     tester.view.physicalSize = const Size(1024, 1024);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -34,7 +34,7 @@ void main() {
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       await Directory('assets/brand').create(recursive: true);
       await File(
-        'assets/brand/listencare.png',
+        'assets/brand/hearnote.png',
       ).writeAsBytes(bytes!.buffer.asUint8List());
       image.dispose();
     });

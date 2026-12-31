@@ -1,4 +1,4 @@
-package com.example.listencare
+package com.example.hearnote
 
 import android.Manifest.permission.RECORD_AUDIO
 import android.app.Activity
@@ -32,20 +32,27 @@ class TinyCapture(private val activity: Activity, private val channel: MethodCha
     private val worker = Executors.newSingleThreadExecutor()
     private var current: Session? = null
     private var requesting = false
+    private var managing = false
 
     init {
         channel.setMethodCallHandler { call, reply ->
             when (call.method) {
-                "inputs" -> reply.success(inputs().associate { it.id.toString() to "${it.productName} · #${it.id}" } +
+                "inputs" -> reply.success(inputs().associate { it.id.toString() to when (it.type) {
+                    AudioDeviceInfo.TYPE_BUILTIN_MIC -> "Built-in microphone · #${it.id}"
+                    AudioDeviceInfo.TYPE_BLUETOOTH_SCO,AudioDeviceInfo.TYPE_BLE_HEADSET -> "Bluetooth · ${it.productName} · #${it.id}"
+                    AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired headset · #${it.id}"
+                    else -> "USB · ${it.productName} · #${it.id}"
+                } } +
                     ("noise" to NoiseSuppressor.isAvailable().toString()))
                 "models","download","remove","clearCache" -> {
-                    if (current != null) return@setMethodCallHandler reply.error("busy",null,null)
+                    if (current != null || managing) return@setMethodCallHandler reply.error("busy",null,null)
+                    managing = true
                     worker.execute {
                         try {
                             val result = SpeechModels(activity).manage(call.method,call.argument<String>("name"))
-                            main.post { reply.success(result) }
+                            main.post { managing = false; reply.success(result) }
                         } catch (_: Exception) {
-                            main.post { reply.error("storage",null,null) }
+                            main.post { managing = false; reply.error("storage",null,null) }
                         }
                     }
                 }
@@ -55,7 +62,7 @@ class TinyCapture(private val activity: Activity, private val channel: MethodCha
                     reply.success(null)
                 }
                 "start" -> {
-                    if (current != null || requesting) {
+                    if (current != null || requesting || managing) {
                         reply.error("busy", null, null)
                         return@setMethodCallHandler
                     }
@@ -106,6 +113,7 @@ class TinyCapture(private val activity: Activity, private val channel: MethodCha
     }
 
     private fun capture(s: Session) {
+        var voice: VoiceMeter? = null
         var recorder: AudioRecord? = null
         var suppressor: NoiseSuppressor? = null
         var decoder: Decoder? = null
@@ -113,10 +121,12 @@ class TinyCapture(private val activity: Activity, private val channel: MethodCha
         var started = false
         var failure: String? = null
         var stage = "model"
-        val queue = ArrayBlockingQueue<ShortArray>(150)
+        val queue = ArrayBlockingQueue<SpeechFrame>(150)
         val readFailure = AtomicReference<String>()
         try {
             val models = SpeechModels(activity)
+            val meterVoice = VoiceMeter(models)
+            voice = meterVoice
             val eco = s.options["eco"] == true
             val hint = (s.options["hint"] as? String ?: "").take(512).encodeToByteArray()
             val emit: (String) -> Unit = { events ->
@@ -159,7 +169,9 @@ class TinyCapture(private val activity: Activity, private val channel: MethodCha
             started = true
             main.post { s.start.success(null) }
             // Read continuously even while an offline recognizer finalizes a turn.
+            val meter = FrameMeter(gain)
             producer = Thread {
+                var last = 0.0
                 try {
                     while (s.running) {
                         val frame = ShortArray(1600)
@@ -170,7 +182,16 @@ class TinyCapture(private val activity: Activity, private val channel: MethodCha
                             readFailure.set("route")
                             break
                         }
-                        if (!queue.offer(frame)) {
+                        val measured = meter.measure(frame)
+                        val level = meterVoice.level(measured)
+                        if (level > 0 || level != last) {
+                            last = level
+                            main.post {
+                                if (s.running && !s.cancelled) channel.invokeMethod("voice",mapOf("id" to s.id,"level" to level))
+                            }
+                        }
+                        if (pause > 0 && measured.quietFrames >= pause) s.running = false
+                        if (!queue.offer(measured)) {
                             readFailure.set("slow")
                             break
                         }
@@ -181,19 +202,10 @@ class TinyCapture(private val activity: Activity, private val channel: MethodCha
                     runCatching { mic.stop() }
                 }
             }.also { it.start() }
-            var quiet = 0
             stage = "model"
             while (!s.cancelled && (producer.isAlive || queue.isNotEmpty())) {
                 val frame = queue.poll(100,TimeUnit.MILLISECONDS) ?: continue
-                var energy = 0.0
-                for (i in frame.indices) {
-                    val sample = (frame[i]*gain).toInt().coerceIn(-32768,32767)
-                    frame[i] = sample.toShort()
-                    energy += sample.toDouble()*sample
-                }
-                quiet = if (energy/frame.size < 21500) quiet + 1 else 0
-                if (pause > 0 && quiet >= pause) s.running = false
-                recognizer.push(frame,quiet)
+                recognizer.push(frame.samples,frame.quietFrames)
             }
             if (!s.cancelled) recognizer.finish()
             failure = readFailure.get()
@@ -210,6 +222,7 @@ class TinyCapture(private val activity: Activity, private val channel: MethodCha
             suppressor?.release()
             recorder?.release()
             decoder?.close()
+            voice?.close()
             main.post {
                 current = null
                 if (!started) s.start.error(failure ?: "cancelled", null, null)

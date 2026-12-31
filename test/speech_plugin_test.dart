@@ -4,13 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speech_to_text/speech_to_text.dart';
-import 'package:listencare/features/captions/data/device_speech_engine.dart';
-import 'package:listencare/features/captions/domain/speech_engine.dart';
+import 'package:hearnote/features/captions/data/device_speech_engine.dart';
+import 'package:hearnote/features/captions/domain/speech_engine.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const plugin = MethodChannel('plugin.csdcorp.com/speech_to_text');
-  const capabilities = MethodChannel('listencare/speech_capabilities');
+  const capabilities = MethodChannel('hearnote/speech_capabilities');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late DeviceSpeechEngine engine;

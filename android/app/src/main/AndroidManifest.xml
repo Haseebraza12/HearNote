@@ -4,11 +4,11 @@
 
     <application
         android:allowBackup="false"
-        android:label="ListenCare"
+        android:label="HearNote"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
-            android:name="com.example.listencare.MainActivity"
+            android:name="com.example.hearnote.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""

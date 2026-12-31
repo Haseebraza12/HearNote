@@ -15,6 +15,9 @@ Future<void> main() async {
     LicenseRegistry.addLicense(() async* {
       for (final entry in {
         'TinyASR': 'LICENSE',
+        'Vosk API and Small English US': 'LICENSE',
+        'Whisper': 'whisper.txt',
+        'whisper.cpp': 'whisper-cpp.txt',
         'Silero VAD': 'Silero-LICENSE',
       }.entries) {
         yield LicenseEntryWithLineBreaks([
@@ -31,5 +34,5 @@ Future<void> main() async {
     ),
   );
   await controller.load();
-  runApp(ListenCareApp(controller: controller));
+  runApp(HearNoteApp(controller: controller));
 }

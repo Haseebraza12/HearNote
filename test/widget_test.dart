@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listencare/app.dart';
-import 'package:listencare/features/captions/application/caption_controller.dart';
-import 'package:listencare/features/captions/domain/speech_engine.dart';
-import 'package:listencare/features/library/domain/conversation.dart';
-import 'package:listencare/features/library/domain/local_store.dart';
-import 'package:listencare/screens/settings_screen.dart';
+import 'package:hearnote/app.dart';
+import 'package:hearnote/features/captions/application/caption_controller.dart';
+import 'package:hearnote/features/captions/domain/speech_engine.dart';
+import 'package:hearnote/features/library/domain/conversation.dart';
+import 'package:hearnote/features/library/domain/local_store.dart';
+import 'package:hearnote/screens/settings_screen.dart';
 import 'fakes.dart';
 
 Future<void> capture(WidgetTester tester, String name) async {
@@ -53,7 +53,7 @@ void main() {
   ) async {
     final engine = FakeSpeechEngine();
     final controller = CaptionController(engine: engine, store: MemoryStore());
-    await tester.pumpWidget(ListenCareApp(controller: controller));
+    await tester.pumpWidget(HearNoteApp(controller: controller));
     await tester.tap(find.byTooltip('Start listening'));
     await tester.pump();
     engine.emit('hello');
@@ -89,7 +89,7 @@ void main() {
       await tester.pumpWidget(
         RepaintBoundary(
           key: const ValueKey('preview'),
-          child: ListenCareApp(controller: controller),
+          child: HearNoteApp(controller: controller),
         ),
       );
       await tester.pumpAndSettle();
@@ -116,7 +116,7 @@ void main() {
       engine: FakeSpeechEngine(),
       store: store,
     );
-    await tester.pumpWidget(ListenCareApp(controller: controller));
+    await tester.pumpWidget(HearNoteApp(controller: controller));
     await tester.tap(find.byTooltip('Settings').first);
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
@@ -182,7 +182,7 @@ void main() {
       store: store,
     );
     await controller.load();
-    await tester.pumpWidget(ListenCareApp(controller: controller));
+    await tester.pumpWidget(HearNoteApp(controller: controller));
     await tester.tap(find.byTooltip('Saved notes'));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -210,7 +210,7 @@ void main() {
     );
     controller.error =
         'No speech recognition service is installed or enabled on this Android device.';
-    await tester.pumpWidget(ListenCareApp(controller: controller));
+    await tester.pumpWidget(HearNoteApp(controller: controller));
     await tester.tap(find.byTooltip('Saved notes'));
     await tester.pumpAndSettle();
     expect(find.text('Saved notes'), findsOneWidget);
@@ -232,7 +232,7 @@ void main() {
       language: CaptionLanguage.urdu,
       captionSize: 36,
     );
-    await tester.pumpWidget(ListenCareApp(controller: controller));
+    await tester.pumpWidget(HearNoteApp(controller: controller));
     await controller.start();
     engine.emit('سلام آپ کیسے ہیں');
     await controller.stop();
@@ -258,7 +258,7 @@ void main() {
       engine: FakeSpeechEngine(),
       store: MemoryStore(),
     );
-    await tester.pumpWidget(ListenCareApp(controller: controller));
+    await tester.pumpWidget(HearNoteApp(controller: controller));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.tap(find.byTooltip('Settings').first);
@@ -302,7 +302,7 @@ void main() {
       await tester.pumpWidget(
         RepaintBoundary(
           key: const ValueKey('preview'),
-          child: ListenCareApp(controller: c),
+          child: HearNoteApp(controller: c),
         ),
       );
       Future<void> tap(String tooltip) async {
@@ -319,6 +319,10 @@ void main() {
       await tester.tap(find.byTooltip('Start listening'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
+      await capture(tester, 'android-silent');
+      c.voiceLevel.value = .97;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 430));
       await capture(tester, 'android-listening');
       await tap('Stop listening');
       expect(c.isListening, isFalse);
@@ -328,6 +332,39 @@ void main() {
       await tester.pumpAndSettle();
       await tap('Settings');
       await shot('settings');
+      await tester.tap(find.byKey(const ValueKey('note-font-setting')));
+      await shot('fonts');
+      await tap('Close');
+      await tester.pumpAndSettle();
+      const channel = MethodChannel('hearnote/tinyasr');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async =>
+            call.method == 'inputs' ? {'noise': 'true'} : {'cache': 0},
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.scrollUntilVisible(
+        find.text('Offline speech'),
+        230,
+        scrollable: find
+            .descendant(
+              of: find.byType(SettingsScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.ensureVisible(find.text('Offline speech'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('Device service'), const Offset(0, 165));
+      await shot('engines');
+      await tester.ensureVisible(find.text('Offline speech'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Offline speech'));
+      await shot('offline');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tap('Close settings');
       await tap('Saved notes');
       await shot('saved');
@@ -335,16 +372,28 @@ void main() {
       await tester.pumpAndSettle();
       await tap('Speech language');
       await shot('languages');
+      await tester.tap(find.text('Urdu + English'));
+      await tester.pumpAndSettle();
+      expect(c.speech.detection, 'pair');
+      await tap('Speech language');
       await tester.tap(find.text('اردو'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Start listening'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
+      c.voiceLevel.value = .94;
       engine.emit('ابو، چائے تیار ہے۔ کیا ہم باہر بیٹھیں؟');
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 300));
       await capture(tester, 'android-speaking');
-      await tap('Pause listening');
+      await tester.tap(find.byTooltip('Reading view'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 300));
+      await capture(tester, 'android-live-reader');
+      await tester.tap(find.text('Listening · Pause'));
+      await tester.pumpAndSettle();
+      await tap('Back to note');
       await tap('Reading view');
       await shot('urdu');
       await tap('Invert colors');

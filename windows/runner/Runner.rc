@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "listencare" "\0"
+            VALUE "FileDescription", "HearNote" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "listencare" "\0"
+            VALUE "InternalName", "HearNote" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2025 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "listencare.exe" "\0"
-            VALUE "ProductName", "listencare" "\0"
+            VALUE "OriginalFilename", "HearNote.exe" "\0"
+            VALUE "ProductName", "HearNote" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

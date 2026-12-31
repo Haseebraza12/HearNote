@@ -1,12 +1,28 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:listencare/features/library/data/local_store.dart';
-import 'package:listencare/features/library/domain/local_store.dart';
-import 'package:listencare/features/library/domain/conversation.dart';
-import 'package:listencare/features/captions/domain/speech_engine.dart';
+import 'package:hearnote/features/library/data/local_store.dart';
+import 'package:hearnote/features/library/domain/local_store.dart';
+import 'package:hearnote/features/library/domain/conversation.dart';
+import 'package:hearnote/features/captions/domain/speech_engine.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('Upgrades migrate the draft only after a successful save', () async {
+    const legacy = 'listencare.state.v2';
+    SharedPreferences.setMockInitialValues({
+      legacy:
+          '{"schemaVersion":2,"conversations":[],"recentSearches":[],"language":"urdu","mode":"tiny","captionSize":26,"draftText":"ابو"}',
+    });
+    final store = PreferencesStore();
+    final state = await store.read();
+    final prefs = await SharedPreferences.getInstance();
+    expect(state.draftText, 'ابو');
+    expect(prefs.containsKey(legacy), isTrue);
+    await store.write(state);
+    expect(prefs.containsKey(legacy), isFalse);
+    expect((await store.read()).draftText, 'ابو');
+    expect(prefs.containsKey(PreferencesStore.key), isTrue);
+  });
   test(
     'NOTE-02 existing v2 library without draft fields remains readable',
     () async {

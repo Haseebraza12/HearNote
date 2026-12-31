@@ -27,7 +27,10 @@ class PreferencesStore implements LocalStore {
           .toList(),
       recentSearches: (json['recentSearches'] as List).cast<String>(),
       language: CaptionLanguage.values.byName(json['language'] as String),
-      mode: RecognitionMode.values.byName(json['mode'] as String),
+      mode: RecognitionMode.values.firstWhere(
+        (m) => m.name == json['mode'],
+        orElse: () => RecognitionMode.tiny,
+      ),
       captionSize: (json['captionSize'] as num).toDouble().clamp(18, 48),
       draftText: json['draftText'] as String? ?? '',
       draftId: json['draftId'] as String?,

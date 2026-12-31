@@ -21,12 +21,10 @@ enum CaptionLanguage {
 
 enum RecognitionMode {
   tiny('TinyASR · Offline'),
-  whisper('Whisper Tiny · Offline'),
-  vosk('Vosk Small · Offline'),
   device('Device service'),
   offline('Offline only');
 
-  bool get bundled => this == tiny || this == whisper || this == vosk;
+  bool get bundled => this == tiny;
   const RecognitionMode(this.label);
   final String label;
 }
@@ -68,7 +66,7 @@ abstract interface class SpeechSettings {
 typedef ReviewWord = ({int start, String word});
 
 abstract interface class OfflineConfigurable {
-  void configure(RecognitionMode mode, SpeechOptions options);
+  void configure(SpeechOptions options);
 }
 
 class SpeechOptions {

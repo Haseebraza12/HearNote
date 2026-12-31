@@ -44,7 +44,7 @@ void main() {
     },
   );
 
-  test('Three offline engines never invoke the device provider', () async {
+  test('TinyASR is the only Android recognizer', () async {
     final local = FakeSpeechEngine();
     final platform = FakeSpeechEngine();
     final c = CaptionController(
@@ -60,7 +60,7 @@ void main() {
       local.emit(mode.name);
       await c.stop();
     }
-    expect(c.transcript, 'tiny whisper vosk');
+    expect(c.transcript, 'tiny');
     expect(platform.initializations, 0);
     await c.updateSettings(language: CaptionLanguage.urdu);
     expect(c.mode, RecognitionMode.tiny);

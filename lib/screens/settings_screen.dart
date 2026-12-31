@@ -171,44 +171,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Text(
                       c.mode == RecognitionMode.tiny
                           ? '${c.languageLabel} · Arabic, Spanish, Italian and Portuguese need optional TinyASR packs. Pick a language to turn off auto detection.'
-                          : c.mode == RecognitionMode.vosk
-                          ? 'Choosing a different language switches to TinyASR.'
                           : 'Pause to change languages in the same note. Existing text stays as written.',
                     ),
                     const SizedBox(height: 16),
-                    for (final mode in RecognitionMode.values)
-                      if (!mode.bundled || c.tinyEngine != null)
-                        ListTile(
-                          selected: mode == c.mode,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(mode.label),
-                          subtitle: Text(
-                            mode == RecognitionMode.whisper
-                                ? 'Built in. Multilingual captions appear after each pause.'
-                                : mode == RecognitionMode.vosk
-                                ? 'Built in. English streaming only. Select English first.'
-                                : mode == RecognitionMode.tiny
-                                ? 'Built in. Speech stays on this device, even without internet.'
-                                : mode == RecognitionMode.device
-                                ? 'Your provider may send audio online.'
-                                : kIsWeb
-                                ? 'Unavailable in browsers.'
-                                : 'Requires an on-device recognizer and installed language pack.',
+                    if (c.tinyEngine != null)
+                      const ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.cloud_off_outlined),
+                        title: Text('TinyASR · Offline'),
+                        subtitle: Text('Speech stays on this device.'),
+                      )
+                    else
+                      for (final mode in RecognitionMode.values)
+                        if (!mode.bundled)
+                          ListTile(
+                            selected: mode == c.mode,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(mode.label),
+                            subtitle: Text(
+                              mode == RecognitionMode.device
+                                  ? 'Your provider may send audio online.'
+                                  : kIsWeb
+                                  ? 'Unavailable in browsers.'
+                                  : 'Requires an on-device recognizer and installed language pack.',
+                            ),
+                            leading: Icon(
+                              c.mode == mode
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_off,
+                              color: Palette.action,
+                            ),
+                            onTap:
+                                enabled &&
+                                    (!kIsWeb || mode != RecognitionMode.offline)
+                                ? () => c.updateSettings(mode: mode)
+                                : null,
                           ),
-                          leading: Icon(
-                            c.mode == mode
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_off,
-                            color: Palette.action,
-                          ),
-                          onTap:
-                              enabled &&
-                                  (mode != RecognitionMode.vosk ||
-                                      c.language == CaptionLanguage.english) &&
-                                  (!kIsWeb || mode != RecognitionMode.offline)
-                              ? () => c.updateSettings(mode: mode)
-                              : null,
-                        ),
                     if (c.tinyEngine != null)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
@@ -231,7 +229,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       TextButton.icon(
                         onPressed: c.openSpeechSettings,
                         icon: const Icon(Icons.settings_voice_outlined),
-                        label: const Text('Device speech settings'),
+                        label: Text(
+                          c.tinyEngine != null
+                              ? 'App permissions'
+                              : 'Device speech settings',
+                        ),
                       ),
                     if (c.error != null)
                       Padding(
@@ -248,9 +250,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 10),
-                    const Text(
-                      'HearNote keeps notes, drafts and searches on this device. All three built-in engines process speech locally. HearNote does not save recordings. The device speech service may process audio online.',
-                      style: TextStyle(
+                    Text(
+                      c.tinyEngine != null
+                          ? 'HearNote keeps notes, drafts and searches on this device. TinyASR processes speech locally. HearNote does not save recordings.'
+                          : 'HearNote stores notes on this device. The device speech service may process audio online.',
+                      style: const TextStyle(
                         fontSize: 13,
                         height: 1.6,
                         color: Palette.muted,

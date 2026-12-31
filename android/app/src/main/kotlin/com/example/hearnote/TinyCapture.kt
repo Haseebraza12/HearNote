@@ -35,6 +35,7 @@ class TinyCapture(private val activity: Activity, private val channel: MethodCha
     private var managing = false
 
     init {
+        worker.execute { SpeechModels(activity.applicationContext).clearRetiredModels() }
         channel.setMethodCallHandler { call, reply ->
             when (call.method) {
                 "inputs" -> reply.success(inputs().associate { it.id.toString() to when (it.type) {
@@ -116,7 +117,7 @@ class TinyCapture(private val activity: Activity, private val channel: MethodCha
         var voice: VoiceMeter? = null
         var recorder: AudioRecord? = null
         var suppressor: NoiseSuppressor? = null
-        var decoder: Decoder? = null
+        var decoder: TinyDecoder? = null
         var producer: Thread? = null
         var started = false
         var failure: String? = null
@@ -134,14 +135,7 @@ class TinyCapture(private val activity: Activity, private val channel: MethodCha
                     if (!s.cancelled) channel.invokeMethod("events", mapOf("id" to s.id,"data" to events))
                 }
             }
-            val recognizer = when (s.options["engine"]) {
-                "whisper" -> WhisperDecoder(models,s.lang,eco,hint,emit)
-                "vosk" -> {
-                    require(s.lang == "en")
-                    VoskDecoder(models,emit)
-                }
-                else -> TinyDecoder(models,s.lang,s.options["detection"] as? String ?: "manual",eco,hint,emit)
-            }
+            val recognizer = TinyDecoder(models,s.lang,s.options["detection"] as? String ?: "manual",eco,hint,emit)
             decoder = recognizer
             if (!s.running) return
             stage = "audio"

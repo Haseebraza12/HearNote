@@ -7,6 +7,23 @@ import 'package:hearnote/features/captions/domain/speech_engine.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  for (final retired in ['whisper', 'vosk']) {
+    test(
+      'Former $retired users keep their draft and switch to TinyASR',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          PreferencesStore.key:
+              '{"schemaVersion":2,"conversations":[],"recentSearches":[],"language":"urdu","mode":"$retired","captionSize":26,"draftText":"ابو"}',
+        });
+        final store = PreferencesStore(defaultMode: RecognitionMode.tiny);
+        final state = await store.read();
+        expect(state.mode, RecognitionMode.tiny);
+        expect(state.draftText, 'ابو');
+        await store.write(state);
+        expect((await store.read()).draftText, 'ابو');
+      },
+    );
+  }
   test('Upgrades migrate the draft only after a successful save', () async {
     const legacy = 'listencare.state.v2';
     SharedPreferences.setMockInitialValues({

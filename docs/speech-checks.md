@@ -2,18 +2,16 @@
 
 ## Android emulator
 
-API 34, x86-64 debug build. The Android instrumentation test clears the model cache on a development install and sends 16 kHz synthetic PCM directly to the same Kotlin and JNI decoders used during capture. The final run used airplane mode with Wi-Fi disabled. No microphone audio was used in those accuracy checks. The clips live in androidTest and are excluded from release. A separate microphone startup check confirmed that the pill remained white in silence while the Android recording indicator and the app's listening label stayed visible.
+API 34, x86-64 debug build. The Android instrumentation test clears the model cache on a development install and sends 16 kHz synthetic PCM directly to the same Kotlin and JNI decoder used during capture. The final run used airplane mode with Wi-Fi disabled. No microphone audio was used in those accuracy checks. The clips live in androidTest and are excluded from release. A separate microphone startup check confirmed that the pill remained white in silence while the Android recording indicator and the app's listening label stayed visible.
 
-The three recognizers initialized from bundled assets. A deliberately truncated English TinyASR cache file was restored. The Silero meter detected voice in 16 out of 40 frames in the English fixture with 2× gain and returned to zero by the end. A separate connected test installed, verified and removed both optional packs. The six-language detector picked English on one English sample. The paired detector picked Urdu followed by English across a pause.
+TinyASR initialized from bundled assets. A deliberately truncated English TinyASR cache file was restored. The Silero meter detected voice in 16 out of 40 frames in the English fixture with 2× gain and returned to zero by the end. A separate connected test installed, verified and removed both optional packs. The six-language detector picked English on one English sample. The paired detector picked Urdu followed by English across a pause.
 
 | Test | Reference | Recognized | Word error rate |
 | --- | --- | --- | --- |
 | TinyASR | Hello how are you today | Hello, how are you today? | 0% |
-| Vosk Small | Hello how are you today | hello how are you today | 0% |
-| Whisper Tiny | Hello how are you today | Hello hell are you today? | 20% |
 | TinyASR paired mode | السلام علیکم، آپ کیسے ہیں؟ | السلام علیکم، آپ کے دیے ہیں۔ | 40% |
 
-These are single-phrase checks, with punctuation and case ignored. The English fixture used Flite SLT and the others used eSpeak NG. Short synthetic Hindi returned no words. A longer Hindi sample returned only the first word. Marathi produced an incomplete phrase. Russian and Ukrainian models loaded but returned no words on these synthetic clips. These results do not establish real-world accuracy. Do not advertise verified accuracy for any language. Check names, numbers and other important details manually. TinyASR uses a last-token estimate, Vosk uses its word score, and Whisper uses mean token confidence for each phrase. Errors may be unmarked.
+These are single-phrase checks, with punctuation and case ignored. The English fixture used Flite SLT and the others used eSpeak NG. Short synthetic Hindi returned no words. A longer Hindi sample returned only the first word. Marathi produced an incomplete phrase. Russian and Ukrainian models loaded but returned no words on these synthetic clips. These results do not establish real-world accuracy. Do not advertise verified accuracy for any language. Check names, numbers and other important details manually. TinyASR uses a last-token estimate. Errors may be unmarked.
 
 ## Host endurance results
 
@@ -51,4 +49,4 @@ python3 tool/benchmark.py build/bench android/app/src/androidTest/assets/eng.pcm
 - Run on a low-memory ARM64 phone for an hour with multiple speakers and ordinary pauses. Measure latency, peak memory, heat, battery consumption and draft restoration after backgrounding.
 - Compare consented conversational Urdu, English and mixed phrases, including names, numbers and pauses. Test other languages with native speakers. Include noisy rooms and quiet voices.
 - Check phone, wired, USB, Bluetooth SCO and BLE headset inputs on target Android versions. Verify each selected input by speaking near it while keeping the phone away. Disconnect during capture and confirm the app stops with a visible explanation. Android may reject a preferred input. The app checks the actual route and does not force a Bluetooth call connection.
-- Confirm noise suppression on supported devices, disabled animations, system reduced motion, TalkBack and high-contrast reading. The system recognizer uses provider-dependent level reports. It may respond to ambient sound or provide no levels.
+- Confirm noise suppression on supported devices, disabled animations, system reduced motion, TalkBack and high-contrast reading. Outside Android the system recognizer uses provider-dependent level reports. It may respond to ambient sound or provide no levels.

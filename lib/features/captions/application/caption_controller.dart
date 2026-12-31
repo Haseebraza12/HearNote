@@ -13,7 +13,10 @@ class CaptionController extends ChangeNotifier {
     required SpeechEngine engine,
     required this._store,
     this.tinyEngine,
-  }) : _device = engine;
+  }) : _device = engine,
+       mode = tinyEngine == null
+           ? RecognitionMode.device
+           : RecognitionMode.tiny;
   final SpeechEngine _device;
   final SpeechEngine? tinyEngine;
   SpeechEngine get _engine => mode.bundled ? tinyEngine! : _device;
@@ -46,7 +49,7 @@ class CaptionController extends ChangeNotifier {
   int _generation = 0;
   CaptureState state = CaptureState.idle;
   CaptionLanguage language = CaptionLanguage.english;
-  RecognitionMode mode = RecognitionMode.device;
+  RecognitionMode mode;
   SpeechOptions speech = const SpeechOptions();
   List<ReviewWord> review = const [];
   String? detected;
@@ -121,7 +124,9 @@ class CaptionController extends ChangeNotifier {
       _recentSearches = List.of(saved.recentSearches);
       speech = saved.speech;
       language = saved.language;
-      mode = saved.mode.bundled && tinyEngine == null
+      mode = tinyEngine != null
+          ? RecognitionMode.tiny
+          : saved.mode.bundled
           ? RecognitionMode.offline
           : saved.mode;
       captionSize = saved.captionSize;
@@ -184,14 +189,8 @@ class CaptionController extends ChangeNotifier {
       // Some engines enumerate only offline packs. Try the selected locale
       // explicitly rather than rejecting valid network Urdu recognition.
       locale ??= language.preferredLocale;
-      if (mode == RecognitionMode.vosk && language != CaptionLanguage.english) {
-        _fail(
-          'Vosk Small supports English. Choose English or change engines in Settings.',
-        );
-        return;
-      }
       if (_engine case final OfflineConfigurable local) {
-        local.configure(mode, speech);
+        local.configure(speech);
       }
       detected = null;
       review = const [];
@@ -327,11 +326,11 @@ class CaptionController extends ChangeNotifier {
         return 'Recognition fell behind. Some audio was missed. Try TinyASR in battery saver mode.';
       }
       if (message.contains('pack')) {
-        return 'Install or repair the ${language.label} pack in Settings → Offline speech, or select Whisper Tiny.';
+        return 'Install or repair the ${language.label} pack in Settings → Offline speech.';
       }
       return message.contains('audio')
           ? 'Check microphone access and close other recording apps, then retry.'
-          : '${mode.label} could not load the offline model for ${language.label}. Check free space or select a device recognizer in Settings.';
+          : '${mode.label} could not load the offline model for ${language.label}. Check free space or clear the model cache in Offline speech.';
     }
     if (mode == RecognitionMode.offline) {
       return 'Offline speech is unavailable for ${language.label} on this device. Install an offline language pack or choose Device service in Settings. No online fallback was used.';
@@ -540,12 +539,7 @@ class CaptionController extends ChangeNotifier {
     bool? animationsEnabled,
   }) async {
     if (isBusy || state != CaptureState.idle) return false;
-    if (mode?.bundled == true && tinyEngine == null) return false;
-    if (language != null &&
-        language != CaptionLanguage.english &&
-        (mode ?? this.mode) == RecognitionMode.vosk) {
-      mode = RecognitionMode.tiny;
-    }
+    if (mode != null && mode.bundled != (tinyEngine != null)) return false;
     if (language != null &&
         speech == null &&
         (mode ?? this.mode) == RecognitionMode.tiny) {

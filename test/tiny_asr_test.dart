@@ -59,9 +59,10 @@ void main() {
     expect(c.error, contains('TinyASR'));
     expect(device.initializations, 0);
     expect(c.transcript, 'Lunch سلام ابو');
-    await c.updateSettings(mode: RecognitionMode.device);
+    expect(await c.updateSettings(mode: RecognitionMode.device), isFalse);
+    tiny.listenError = null;
     await c.start();
-    expect(device.starts, 1);
+    expect(device.starts, 0);
     await c.stop();
   });
   testWidgets(

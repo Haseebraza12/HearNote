@@ -1,7 +1,7 @@
 name: hearnote
 description: HearNote combines typing, multilingual speech recognition and large print for face-to-face conversations.
 publish_to: 'none'
-version: 3.0.0+4
+version: 3.0.0+5
 
 environment:
   sdk: '>=3.12.0 <4.0.0'

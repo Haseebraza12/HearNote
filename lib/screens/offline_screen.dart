@@ -178,7 +178,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
                     ),
                   ),
                   const Text(
-                    'Separate names with commas or new lines. TinyASR and Whisper use these as hints on this phone.',
+                    'Separate names with commas or new lines. TinyASR uses these as hints on this phone.',
                   ),
                 ]),
                 group('Microphone', [
@@ -221,7 +221,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
                   toggle(
                     'eco',
                     'Battery saver',
-                    'Use fewer threads for TinyASR and Whisper. TinyASR also uses a faster decoding method that may miss words.',
+                    'TinyASR uses fewer threads and faster decoding. It may miss words.',
                   ),
                 ]),
                 group('Reading and review', [
@@ -234,7 +234,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
                   toggle(
                     'highlight',
                     'Highlight uncertain speech',
-                    'Review underlined words after pausing. Scores are estimates. Whisper marks whole phrases.',
+                    'Review underlined words after pausing. Scores are estimates.',
                     initial: true,
                   ),
                   toggle(
@@ -246,7 +246,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
                 ]),
                 group('Model storage', [
                   const Text(
-                    'All three engines are included. Clearing cached files keeps your notes and restores models offline on next use. Storage changes take effect immediately.',
+                    'Clearing cached files keeps your notes and restores models offline on next use. Storage changes take effect immediately.',
                   ),
                   if (busy) const LinearProgressIndicator(),
                   if (error != null)

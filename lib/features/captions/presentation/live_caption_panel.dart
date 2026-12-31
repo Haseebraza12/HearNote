@@ -484,9 +484,6 @@ class _LiveCaptionPanelState extends State<LiveCaptionPanel> {
                   ),
                   subtitle: c.mode == RecognitionMode.tiny && lang.extra
                       ? const Text('Optional pack · Offline speech settings')
-                      : c.mode == RecognitionMode.vosk &&
-                            lang != CaptionLanguage.english
-                      ? const Text('Switch to TinyASR')
                       : null,
                   selected: !automatic && lang == c.language,
                   selectedTileColor: Palette.composer,

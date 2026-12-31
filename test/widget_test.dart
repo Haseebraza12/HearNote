@@ -357,8 +357,8 @@ void main() {
       );
       await tester.ensureVisible(find.text('Offline speech'));
       await tester.pumpAndSettle();
-      await tester.drag(find.text('Device service'), const Offset(0, 165));
-      await shot('engines');
+      expect(find.text('Device service'), findsNothing);
+      await shot('dictation');
       await tester.ensureVisible(find.text('Offline speech'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Offline speech'));

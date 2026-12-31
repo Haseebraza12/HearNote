@@ -29,7 +29,6 @@ if (keyFile.exists()) keyFile.withInputStream { keys.load(it) }
 
 android {
     namespace = "com.example.hearnote"
-    sourceSets.main.assets.srcDir("../../assets/vosk_models/vosk-model-en")
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 

@@ -59,15 +59,11 @@ class DecoderCheck : Instrumentation() {
                 check(spoken>0 && last==0.0)
                 report.append("Silero active in $spoken of 40 frames, silent at end")
             }
-            for (name in listOf("tiny","whisper","vosk","pair","hi","mr","ru","uk","auto")) {
+            for (name in listOf("tiny","pair","hi","mr","ru","uk","auto")) {
                 report.append("\n$name ")
                 val offset = report.length
                 val single = name in listOf("hi","mr","ru","uk")
-                val decoder = when(name) {
-                    "whisper" -> WhisperDecoder(models,"en",false,byteArrayOf(),emit)
-                    "vosk" -> VoskDecoder(models,emit)
-                    else -> TinyDecoder(models,if(single) name else "en",name,false,byteArrayOf(),emit)
-                }
+                val decoder = TinyDecoder(models,if(single) name else "en",name,false,byteArrayOf(),emit)
                 decoder.use {
                     val meter = FrameMeter(1.0)
                     for (clip in if (single) listOf(name) else if (name == "pair") listOf("ur","eng") else listOf("eng")) {

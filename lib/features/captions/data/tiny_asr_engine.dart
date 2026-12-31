@@ -71,11 +71,9 @@ class TinyAsrEngine
         VoiceActivity {
   @override
   void Function(double)? onVoice;
-  RecognitionMode _mode = RecognitionMode.tiny;
   SpeechOptions _options = const SpeechOptions();
   @override
-  void configure(RecognitionMode mode, SpeechOptions options) {
-    _mode = mode;
+  void configure(SpeechOptions options) {
     _options = options;
   }
 
@@ -135,7 +133,6 @@ class TinyAsrEngine
     try {
       await _channel.invokeMethod<void>('start', {
         ..._options.values,
-        'engine': _mode.name,
         'lang': locale.split(RegExp('[-_]')).first,
         'id': id,
       });
